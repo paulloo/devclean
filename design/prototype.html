@@ -1,0 +1,858 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>DevClean · UI 风格与交互设计原型 v2（CleanMyMac 参考版）</title>
+<style>
+:root{
+  --bg:#f7f8fa;--surface:#fff;--sunken:#fbfcfd;--line:#e4e8ee;--line-strong:#b9c6d6;
+  --text:#1c2430;--muted:#667085;--faint:#98a2b3;
+  --blue:#185fa5;--blue-soft:#e6f1fb;
+  --green:#0f6e56;--green-soft:#e1f5ee;
+  --amber:#854f0b;--amber-soft:#faeeda;
+  --red:#a32d2d;--red-soft:#fcebeb;
+  --slate:#475467;--slate-soft:#eef1f5;
+  --tint-cache:#eef4fb;--tint-artifacts:#f0f5ea;--tint-editor:#f5f1fb;--tint-env:#edf5f4;--tint-system:#f8f3ea;
+  --mod-cache:#378ADD;--mod-artifacts:#639922;--mod-editor:#7F77DD;--mod-env:#1D9E75;--mod-system:#BA7517;
+  --active-tint:#eef4fb;--active-accent:#378ADD;
+  --r-sm:5px;--r-btn:8px;--r-card:12px;--r-modal:14px;
+}
+*{box-sizing:border-box}
+html,body{margin:0;padding:0}
+body{font-family:"Microsoft YaHei","PingFang SC","Segoe UI",system-ui,sans-serif;font-size:13px;color:var(--text);background:var(--bg);-webkit-font-smoothing:antialiased}
+button,input,select{font-family:inherit}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
+.mono{font-family:"Cascadia Mono","Consolas",monospace}
+.num{font-variant-numeric:tabular-nums}
+.hidden{display:none !important}
+
+.doc{max-width:1240px;margin:0 auto;padding:28px 24px 60px}
+.doc-head{margin-bottom:20px}
+.doc-head h1{font-size:20px;font-weight:500;margin:0}
+.doc-head p{color:var(--muted);margin:6px 0 14px;line-height:1.7;font-size:12px}
+.doc-tabs{display:flex;gap:8px;border-bottom:1px solid var(--line)}
+.doc-tab{border:0;background:transparent;padding:9px 16px;font-size:13px;color:var(--muted);cursor:pointer;border-bottom:2px solid transparent;margin-bottom:-1px}
+.doc-tab.active{color:var(--blue);border-bottom-color:var(--blue);font-weight:500}
+.doc-section{display:none;padding-top:20px}
+.doc-section.active{display:block}
+.section-title{font-size:14px;font-weight:500;margin:22px 0 10px}
+.section-note{font-size:12px;color:var(--muted);line-height:1.7;margin:0 0 12px}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:var(--r-card);padding:16px 18px;margin-bottom:14px}
+.card-head{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:12px}
+.card-head h2,.card-head h3{font-size:14px;font-weight:500;margin:0}
+.tag{font-size:11px;color:var(--blue);background:var(--blue-soft);padding:4px 9px;border-radius:6px;white-space:nowrap}
+.swatches{display:grid;grid-template-columns:repeat(auto-fill,minmax(128px,1fr));gap:10px}
+.sw{border:1px solid var(--line);border-radius:8px;overflow:hidden}
+.sw-fill{height:34px;border-bottom:1px solid #e4e8ee}
+.sw-meta{padding:7px 9px;font-size:11px;color:var(--muted);line-height:1.5}
+.sw-meta b{display:block;color:var(--text);font-weight:500;font-size:12px}
+.type-row{display:flex;align-items:baseline;gap:16px;padding:9px 0;border-bottom:1px solid var(--line)}
+.type-row:last-child{border-bottom:0}
+.type-row span:first-child{width:120px;color:var(--muted);font-size:11px;flex-shrink:0}
+.samples{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.btn{border:1px solid var(--line);background:var(--surface);color:var(--text);padding:7px 13px;border-radius:var(--r-btn);cursor:pointer;font-size:12px;transition:transform .12s ease,border-color .12s ease}
+.btn:hover:not(:disabled){border-color:var(--line-strong)}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+.btn.primary{background:var(--blue);border-color:var(--blue);color:#fff}
+.btn.danger{background:var(--red);border-color:var(--red);color:#fff}
+.btn.danger-outline{color:var(--red);border-color:#e7bcbc;background:var(--surface)}
+.btn.ghost{border-color:transparent;background:transparent;color:var(--blue)}
+.level{display:inline-block;font-size:11px;padding:2px 7px;border-radius:var(--r-sm);font-weight:500}
+.level.l1{background:var(--green-soft);color:var(--green)}
+.level.l2{background:var(--amber-soft);color:var(--amber)}
+.level.l3{background:var(--red-soft);color:var(--red)}
+.level.x{background:var(--slate-soft);color:var(--slate)}
+.badge{font-size:11px;padding:2px 7px;border-radius:var(--r-sm);background:var(--bg);color:var(--muted)}
+.badge.blocked{background:var(--red-soft);color:var(--red)}
+.notice{background:var(--blue-soft);color:var(--blue);border-radius:8px;padding:11px 14px;line-height:1.7;font-size:12px}
+.notice.safe{background:var(--green-soft);color:var(--green)}
+.notice.warn{background:var(--amber-soft);color:var(--amber)}
+.notice.danger{background:var(--red-soft);color:var(--red)}
+.state-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:10px}
+.state{border:1px solid var(--line);border-radius:8px;padding:10px 12px;font-size:12px;line-height:1.6}
+.state b{display:block;font-weight:500;margin-bottom:3px}
+.state small{color:var(--muted);font-size:11px}
+.tile-demo{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}
+.tile{border:1px solid var(--line);border-radius:12px;padding:12px;background:var(--surface);transition:transform .12s ease,box-shadow .12s ease}
+.tile:hover{transform:translateY(-1px);box-shadow:0 2px 8px rgba(20,28,38,.06)}
+.tile .ico{width:26px;height:26px;border-radius:8px;display:flex;align-items:center;justify-content:center;color:#fff;font-size:12px;font-weight:500}
+.tile b{display:block;font-size:12px;font-weight:500;margin:9px 0 2px}
+.tile .v{font-size:18px;font-weight:500}
+.tile small{display:block;color:var(--muted);font-size:11px;line-height:1.5;margin-top:4px}
+.ref-table{width:100%;border-collapse:collapse;font-size:12px}
+.ref-table th,.ref-table td{text-align:left;padding:9px 10px;border-bottom:1px solid var(--line);vertical-align:top;line-height:1.6}
+.ref-table th{background:var(--sunken);font-weight:500;color:var(--muted);font-size:11px}
+.ref-table tr:last-child td{border-bottom:0}
+.ref-table td:first-child{width:26%}
+.src-list{font-size:12px;color:var(--muted);line-height:1.9;padding-left:18px}
+
+.window{position:relative;background:var(--surface);border:1px solid var(--line);border-radius:14px;overflow:hidden;box-shadow:0 12px 32px rgba(20,28,38,.10);height:780px;display:flex;flex-direction:column}
+.win-bar{height:34px;background:var(--sunken);border-bottom:1px solid var(--line);display:flex;align-items:center;gap:7px;padding:0 14px;flex-shrink:0}
+.win-dot{width:9px;height:9px;border-radius:50%;background:#d8dee7}
+.win-bar span{font-size:11px;color:var(--muted);margin-left:8px}
+.win-body{display:flex;flex:1;min-height:0}
+.sidebar{width:222px;flex:0 0 222px;background:var(--surface);border-right:1px solid var(--line);display:flex;flex-direction:column;padding:18px 12px 12px;overflow-y:auto}
+.brand{display:flex;gap:10px;align-items:center;padding:0 6px 18px}
+.brand-mark{width:34px;height:34px;border-radius:10px;background:var(--blue);color:#fff;display:flex;align-items:center;justify-content:center;font-weight:500;font-size:13px}
+.brand-name{font-size:15px;font-weight:500}
+.brand-sub{color:var(--muted);font-size:11px;margin-top:2px}
+.nav-group{font-size:11px;color:var(--faint);padding:8px 10px 5px}
+.nav{display:flex;flex-direction:column;gap:2px;margin-bottom:6px}
+.nav-item{display:flex;align-items:center;gap:9px;border:0;background:transparent;color:var(--muted);text-align:left;padding:8px 10px;border-radius:8px;cursor:pointer;font-size:12px;position:relative;width:100%;transition:background .12s ease}
+.nav-item:hover{background:var(--bg)}
+.nav-item.active{background:var(--active-tint);color:var(--text);font-weight:500}
+.nav-item.active:before{content:"";position:absolute;left:0;top:8px;bottom:8px;width:2px;background:var(--active-accent);border-radius:2px}
+.nav-item .ico{width:14px;height:14px;border:1.5px solid currentColor;border-radius:4px;opacity:.65;flex-shrink:0}
+.nav-item.active .ico{opacity:1;background:var(--active-accent);border-color:var(--active-accent)}
+.sidebar-foot{margin-top:auto;padding-top:12px}
+.advisor{border:1px solid var(--line);border-radius:10px;padding:11px;margin-bottom:10px;background:var(--sunken);cursor:pointer}
+.advisor-head{display:flex;align-items:center;gap:8px}
+.advisor-head .ico{width:22px;height:22px;border-radius:7px;background:var(--blue-soft);color:var(--blue);display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:500}
+.advisor-head b{font-size:12px;font-weight:500}
+.advisor-head span{margin-left:auto;color:var(--faint);font-size:11px}
+.advisor p{margin:6px 0 0;font-size:11px;color:var(--muted);line-height:1.6}
+.advisor-list{margin-top:8px;padding-top:8px;border-top:1px solid var(--line)}
+.advisor-list div{font-size:11px;color:var(--muted);line-height:1.6;padding:4px 0;display:flex;gap:6px}
+.advisor-list b{color:var(--text);font-weight:500}
+.safety-note{background:var(--green-soft);border-radius:9px;padding:10px;color:var(--green)}
+.safety-note strong{font-size:12px;font-weight:500}
+.safety-note p{margin:5px 0 0;line-height:1.6;font-size:11px}
+.side-status{color:var(--faint);font-size:11px;padding:9px 4px 0}
+
+.main{position:relative;flex:1;min-width:0;display:flex;flex-direction:column}
+.topbar{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:12px 22px;border-bottom:1px solid var(--line);background:var(--surface);flex-shrink:0}
+.topbar h1{font-size:16px;font-weight:500;margin:0}
+.topbar p{margin:3px 0 0;color:var(--muted);font-size:12px}
+.topbar-actions{display:flex;align-items:center;gap:8px}
+.health{font-size:11px;color:var(--green);background:var(--green-soft);padding:5px 9px;border-radius:6px;white-space:nowrap}
+.scan-progress{display:flex;align-items:center;gap:12px;padding:8px 22px;background:var(--sunken);border-bottom:1px solid var(--line);flex-shrink:0}
+.scan-progress-track{flex:1;height:6px;background:var(--blue-soft);border-radius:4px;overflow:hidden}
+.scan-progress-bar{height:100%;width:0;background:var(--blue);border-radius:4px;transition:width .18s ease}
+.scan-progress-label{font-size:11px;color:var(--muted);white-space:nowrap;max-width:330px;overflow:hidden;text-overflow:ellipsis}
+
+.module-hero{display:flex;align-items:center;gap:18px;padding:14px 22px;background:var(--active-tint);border-bottom:1px solid var(--line);flex-shrink:0;transition:background .12s ease}
+.hero-left{flex:1;min-width:0}
+.hero-eyebrow{font-size:11px;color:var(--muted);letter-spacing:.4px}
+.hero-title{font-size:26px;font-weight:500;margin:3px 0 2px;letter-spacing:-.6px}
+.hero-title small{font-size:13px;font-weight:400;color:var(--muted);margin-left:6px}
+.hero-desc{font-size:11px;color:var(--muted);line-height:1.6}
+.hero-stats{display:flex;gap:18px;margin-top:8px;flex-wrap:wrap}
+.hero-stat{font-size:11px;color:var(--muted)}
+.hero-stat b{display:block;font-size:14px;font-weight:500;color:var(--text);margin-bottom:1px}
+.hero-ring{width:76px;height:76px;flex-shrink:0;position:relative}
+.hero-ring svg{display:block}
+.hero-ring-label{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:14px;font-weight:500}
+.hero-ring-label small{font-size:10px;color:var(--muted);font-weight:400}
+
+.views{flex:1;min-height:0;overflow-y:auto}
+.view{display:none;padding:18px 22px 26px}
+.view.active{display:block}
+.section-label{font-size:12px;font-weight:500;margin:0 0 10px;display:flex;align-items:center;gap:8px}
+.section-label span{font-weight:400;color:var(--muted);font-size:11px}
+
+.tiles{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px;margin-bottom:16px}
+.module-tile{border:1px solid var(--line);border-radius:12px;padding:12px;background:var(--surface);transition:transform .12s ease,box-shadow .12s ease;cursor:pointer;display:flex;flex-direction:column;min-height:132px}
+.module-tile:hover{transform:translateY(-1px);box-shadow:0 2px 8px rgba(20,28,38,.06)}
+.tile-ico{width:26px;height:26px;border-radius:8px;display:flex;align-items:center;justify-content:center;color:#fff;font-size:12px;font-weight:500}
+.tile-name{font-size:12px;font-weight:500;margin:9px 0 3px}
+.tile-value{font-size:19px;font-weight:500;letter-spacing:-.4px}
+.tile-note{font-size:11px;color:var(--muted);line-height:1.5;margin-top:5px;flex:1}
+.tile-foot{display:flex;align-items:center;justify-content:space-between;gap:4px;margin-top:7px}
+.tile-go{border:0;background:transparent;color:var(--blue);font-size:11px;cursor:pointer;padding:0}
+
+.lens{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.55fr);gap:12px}
+.lens-list{border:1px solid var(--line);border-radius:10px;overflow:hidden;background:var(--surface)}
+.lens-list-head{padding:8px 11px;background:var(--sunken);border-bottom:1px solid var(--line);font-size:11px;color:var(--muted);display:flex;justify-content:space-between}
+.lens-row{padding:8px 11px;border-bottom:1px solid var(--line);font-size:11px;cursor:pointer;display:flex;align-items:center;gap:8px}
+.lens-row:last-child{border-bottom:0}
+.lens-row:hover{background:var(--bg)}
+.lens-row.on{background:var(--active-tint)}
+.lens-row i{width:9px;height:9px;border-radius:2px;flex-shrink:0}
+.lens-row b{font-weight:500;flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.lens-row span{color:var(--muted);font-variant-numeric:tabular-nums}
+.lens-map-wrap{border:1px solid var(--line);border-radius:10px;padding:10px;background:var(--surface)}
+.breadcrumb{font-size:11px;color:var(--muted);margin-bottom:8px;display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.breadcrumb button{border:0;background:transparent;color:var(--blue);font-size:11px;cursor:pointer;padding:0}
+.lens-map{display:grid;grid-template-columns:42fr 33fr 25fr;grid-template-rows:96px 76px;gap:4px;height:176px}
+.lens-cell{border-radius:8px;padding:9px;color:#fff;cursor:pointer;overflow:hidden;transition:transform .12s ease,box-shadow .12s ease;position:relative}
+.lens-cell:hover{transform:translateY(-1px);box-shadow:0 2px 8px rgba(20,28,38,.14)}
+.lens-cell b{display:block;font-size:12px;font-weight:500;line-height:1.4}
+.lens-cell small{display:block;font-size:11px;opacity:.92;margin-top:3px}
+.lens-cell .drill{position:absolute;right:8px;bottom:7px;font-size:10px;opacity:.9}
+.lens-foot{font-size:11px;color:var(--muted);margin-top:8px;line-height:1.6}
+
+.two-col{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:12px;align-items:start;margin-top:14px}
+.two-col>.card{margin-bottom:0}
+.spark{width:100%;height:80px;display:block}
+.delta-row{font-size:11px;margin-bottom:3px}
+.delta-row em{float:right;font-style:normal;color:var(--muted)}
+.track{height:6px;border-radius:3px;background:var(--bg);margin-bottom:10px}
+.track div{height:6px;border-radius:3px;background:#378ADD}
+.qbox{background:var(--amber-soft);border-radius:8px;padding:10px 12px;margin-bottom:10px}
+.qbox b{font-size:12px;font-weight:500;display:block}
+.qbox span{font-size:11px;color:var(--muted)}
+.steps-flow{display:flex;gap:4px;flex-wrap:wrap;margin-top:10px;padding-top:10px;border-top:1px solid var(--line);font-size:11px}
+.steps-flow span{color:var(--faint)}
+.steps-flow span.on{color:var(--amber);font-weight:500}
+
+.toolbar{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:10px;flex-wrap:wrap}
+.toolbar-left{display:flex;gap:7px;align-items:center;flex-wrap:wrap}
+.sel-count{color:var(--muted);font-size:11px}
+.filterbar{display:flex;gap:7px;margin-bottom:12px;flex-wrap:wrap;align-items:center}
+.input{border:1px solid var(--line);border-radius:var(--r-btn);padding:7px 10px;font-size:11px;color:var(--text);background:var(--surface);min-width:0}
+.input:focus{outline:2px solid var(--blue-soft);border-color:var(--blue)}
+.filterbar .input{flex:1;min-width:140px}
+.group{border:1px solid var(--line);border-radius:12px;margin-bottom:10px;overflow:hidden;background:var(--surface)}
+.group-head{display:flex;align-items:center;gap:10px;padding:11px 13px;background:var(--sunken);cursor:pointer}
+.group-head .caret{font-size:11px;color:var(--muted);width:12px}
+.group-head b{font-size:12px;font-weight:500;flex:1}
+.group-head .g-size{font-size:13px;font-weight:500}
+.group-head .g-note{font-size:11px;color:var(--muted)}
+.group-hint{padding:7px 13px;background:var(--surface);border-top:1px solid var(--line);font-size:11px;color:var(--amber);line-height:1.5}
+.group-body{border-top:1px solid var(--line)}
+.crow{display:grid;grid-template-columns:26px 46px minmax(0,1.5fr) 78px minmax(0,1.2fr);gap:9px;align-items:start;padding:9px 13px;border-bottom:1px solid var(--line);font-size:11px}
+.crow:last-child{border-bottom:0}
+.crow.blocked{background:#fffafb}
+.crow .path{color:var(--muted);word-break:break-all;font-size:11px;margin-top:2px}
+.crow .consequence{color:var(--amber);line-height:1.5}
+.crow .size{text-align:right;font-weight:500;font-size:12px}
+.group-empty{padding:18px;text-align:center;color:var(--muted);font-size:11px}
+
+.prio-row{padding:9px 0;border-bottom:1px solid var(--line)}
+.prio-row:last-child{border-bottom:0}
+.prio-top{display:flex;align-items:center;gap:7px;flex-wrap:wrap}
+.prio-no{width:19px;height:19px;border-radius:6px;background:var(--bg);display:inline-flex;align-items:center;justify-content:center;font-size:11px;color:var(--muted);flex-shrink:0}
+.prio-name{font-size:12px;font-weight:500}
+.prio-size{margin-left:auto;font-size:13px;font-weight:500}
+.prio-sub{font-size:11px;color:var(--muted);margin:4px 0 0 26px;line-height:1.5}
+
+.table-card{padding:0;overflow:hidden}
+.table{width:100%;border-collapse:collapse;table-layout:fixed}
+.table th{text-align:left;font-weight:500;font-size:11px;color:var(--muted);padding:8px 10px;border-bottom:1px solid var(--line);background:var(--sunken)}
+.table td{padding:8px 10px;border-bottom:1px solid var(--line);vertical-align:top;font-size:11px}
+.table tr:last-child td{border-bottom:0}
+.table .num{text-align:right}
+.table .path{word-break:break-all;color:var(--muted);font-size:11px}
+.empty{text-align:center;color:var(--muted);padding:30px 12px!important;line-height:1.8}
+.env-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.env-card{border:1px solid var(--line);border-radius:10px;padding:14px;background:var(--sunken)}
+.env-card h3{font-size:13px;font-weight:500;margin:0 0 6px}
+.env-card .v{font-size:20px;font-weight:500;margin:8px 0 2px}
+.env-card .k{font-size:11px;color:var(--muted);line-height:1.6}
+.cmd{background:var(--bg);border-radius:6px;padding:7px 9px;font-size:11px;color:var(--slate);margin-top:9px;word-break:break-all}
+.timeline{position:relative;padding-left:18px}
+.timeline:before{content:"";position:absolute;left:5px;top:6px;bottom:6px;width:1px;background:var(--line)}
+.tl-item{position:relative;margin-bottom:12px}
+.tl-item:before{content:"";position:absolute;left:-16px;top:5px;width:8px;height:8px;border-radius:50%;background:var(--blue)}
+.tl-item.done:before{background:var(--muted)}
+.tl-item b{font-size:12px;font-weight:500}
+.tl-item p{margin:3px 0 0;font-size:11px;color:var(--muted);line-height:1.6}
+.batch{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:12px 14px;display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:10px;flex-wrap:wrap}
+.batch-title{font-size:12px;font-weight:500}
+.batch-meta{color:var(--muted);font-size:11px;margin-top:4px;line-height:1.6}
+.batch-actions{display:flex;gap:7px;flex-shrink:0}
+.settings-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.settings-grid .wide{grid-column:1/-1}
+.kv{color:var(--muted);line-height:1.7;font-size:11px}
+.btn-row{display:flex;gap:7px;margin-top:10px;align-items:center;flex-wrap:wrap}
+.confirm-check{display:flex;gap:8px;align-items:center;font-size:12px;margin:12px 0}
+
+.scan-overlay{position:absolute;inset:0;z-index:15;background:rgba(247,248,250,.96);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px}
+.ring-big{width:170px;height:170px;position:relative}
+.ring-big svg{display:block;transform:rotate(-90deg)}
+.ring-big-label{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center}
+.ring-big-label b{font-size:30px;font-weight:500;letter-spacing:-1px}
+.ring-big-label small{font-size:11px;color:var(--muted)}
+.scan-phase{font-size:13px;font-weight:500}
+.scan-sub{font-size:11px;color:var(--muted);max-width:420px;text-align:center;line-height:1.7}
+
+.modal{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;z-index:20}
+.modal-backdrop{position:absolute;inset:0;background:rgba(20,28,38,.35)}
+.modal-panel{position:relative;background:var(--surface);border-radius:var(--r-modal);width:min(560px,88vw);max-height:82vh;overflow-y:auto;padding:20px;box-shadow:0 12px 32px rgba(20,28,38,.16)}
+.modal-panel h2{margin:0;font-size:15px;font-weight:500}
+.modal-desc{color:var(--muted);line-height:1.7;margin:8px 0 12px;font-size:12px}
+.modal-stats{display:flex;gap:16px;background:var(--blue-soft);border-radius:8px;padding:10px 12px;color:var(--blue);margin-bottom:10px;font-size:12px}
+.modal-items{max-height:190px;overflow-y:auto;border:1px solid var(--line);border-radius:8px}
+.modal-item{padding:8px 10px;border-bottom:1px solid var(--line);font-size:11px;word-break:break-all}
+.modal-item:last-child{border-bottom:0}
+.modal-item .consequence{display:block;margin-top:3px;color:var(--amber)}
+.modal-notes{margin:10px 0;color:var(--muted);font-size:11px;line-height:1.7}
+.modal-actions{display:flex;justify-content:flex-end;gap:8px}
+.danger-text{color:var(--red)}
+.toast{position:absolute;right:20px;bottom:20px;z-index:40;background:var(--text);color:#fff;padding:10px 14px;border-radius:8px;font-size:12px;max-width:360px;line-height:1.6}
+.footnote{font-size:11px;color:var(--faint);margin-top:14px;line-height:1.7}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+@media (max-width:980px){.tiles{grid-template-columns:repeat(2,minmax(0,1fr))}.lens,.two-col,.settings-grid,.env-grid{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<div class="doc">
+  <header class="doc-head">
+    <h1>DevClean · UI 风格与交互设计原型 v2（CleanMyMac 参考版）</h1>
+    <p>参考 CleanMyMac 5 的磁贴待办、Space Lens 空间透镜、环形扫描仪表、模块主题色与侧栏助手，但保留 DevClean 的安全语义：逐项确认、口径诚实、隔离区常驻、只读透镜。数值为示意，交互为前端模拟，不调用 Tauri IPC；运行代码未改动。</p>
+    <div class="doc-tabs">
+      <button class="doc-tab active" data-doctab="system">设计系统</button>
+      <button class="doc-tab" data-doctab="app">应用原型</button>
+      <button class="doc-tab" data-doctab="ref">参考与取舍</button>
+    </div>
+  </header>
+
+  <section class="doc-section active" id="doc-system">
+    <h2 class="section-title">色彩令牌 · 语义色</h2>
+    <p class="section-note">红色只用于「不可撤销 / 被阻断 / L3 禁删」；主题色只做氛围，不进入危险语义。</p>
+    <div class="card"><div class="swatches" id="swatches"></div></div>
+    <h2 class="section-title">模块主题色（v2 新增）</h2>
+    <p class="section-note">低饱和 tint + 模块主色，切页时 hero 与选中态 120ms 过渡；仍禁止装饰性渐变、发光、模糊与 3D 拟物。</p>
+    <div class="card"><div class="swatches" id="tint-swatches"></div></div>
+    <h2 class="section-title">字体阶梯</h2>
+    <div class="card" id="type-scale"></div>
+    <h2 class="section-title">磁贴（借鉴 CleanMyMac 智能呵护）</h2>
+    <div class="card"><div class="tile-demo" id="tile-demo"></div><p class="footnote">hover 位移 1px + 极轻阴影；磁贴只是入口与只读状态，点击不触发任何清理。</p></div>
+    <h2 class="section-title">按钮与分级徽章</h2>
+    <div class="card">
+      <div class="samples" style="margin-bottom:14px">
+        <button class="btn">次要操作</button><button class="btn primary">开始扫描</button>
+        <button class="btn danger">执行清理</button><button class="btn danger-outline">彻底清除（不可逆）</button>
+        <button class="btn ghost">查看全部</button><button class="btn" disabled>禁用态</button>
+      </div>
+      <div class="samples">
+        <span class="level l1">L1 可重建</span><span class="level l2">L2 需确认</span>
+        <span class="level l3">L3 禁删</span><span class="level x">X 只读边界</span>
+        <span class="badge blocked">已阻断 · VS Code 正在运行</span>
+      </div>
+    </div>
+    <h2 class="section-title">状态视觉矩阵</h2>
+    <div class="card"><div class="state-grid" id="state-grid"></div></div>
+    <p class="footnote">完整规范见 DevClean-UI风格与交互设计规范-v1.md §9。所有分级徽章带文字，颜色不单独承载语义。</p>
+  </section>
+
+  <section class="doc-section" id="doc-app">
+    <p class="section-note">窗口 1180×780。可试：开始扫描（环形仪表）→ 取消 / 完成 → 点击磁贴切模块（主题色变化）→ 空间透镜点击方块下钻 → 缓存清理按组勾选 → 清理选中项 → 确认弹窗 → 清理记录恢复 / 彻底清除（输入 PURGE）→ 侧栏「只读建议」展开。</p>
+    <div class="window" id="window">
+      <div class="win-bar"><i class="win-dot"></i><i class="win-dot"></i><i class="win-dot"></i><span>DevClean · Windows · 1180 × 780 · v2</span></div>
+      <div class="win-body">
+        <aside class="sidebar">
+          <div class="brand"><div class="brand-mark">DC</div><div><div class="brand-name">DevClean</div><div class="brand-sub">开发者磁盘治理</div></div></div>
+          <div class="nav-group">治理</div>
+          <nav class="nav" id="nav">
+            <button class="nav-item active" data-tab="overview"><i class="ico"></i>空间总览</button>
+            <button class="nav-item" data-tab="clean"><i class="ico"></i>缓存清理</button>
+            <button class="nav-item" data-tab="projects"><i class="ico"></i>项目扫描</button>
+            <button class="nav-item" data-tab="environments"><i class="ico"></i>环境占用</button>
+          </nav>
+          <div class="nav-group">审计</div>
+          <nav class="nav"><button class="nav-item" data-tab="batches"><i class="ico"></i>清理记录</button></nav>
+          <div class="nav-group">配置</div>
+          <nav class="nav"><button class="nav-item" data-tab="settings"><i class="ico"></i>规则与设置</button></nav>
+          <div class="sidebar-foot">
+            <div class="advisor" id="advisor">
+              <div class="advisor-head"><span class="ico">i</span><b>只读建议</b><span id="advisor-caret">展开 ▾</span></div>
+              <p id="advisor-summary">3 条待办 · 无自动执行</p>
+              <div class="advisor-list hidden" id="advisor-list">
+                <div><b>·</b><span>pnpm store 近 3 天增长 7.8 GB</span></div>
+                <div><b>·</b><span>批次 #a3f1 保留期剩余 87 天</span></div>
+                <div><b>·</b><span>VS Code 正在运行，缓存被阻断</span></div>
+                <div style="padding-top:6px"><button class="btn" data-goto="clean" style="font-size:11px;padding:4px 8px">查看候选项</button></div>
+              </div>
+            </div>
+            <div class="safety-note"><strong>安全承诺</strong><p>不永久删除 · 不提权 · 路径与内容不上传 · 可整批撤销</p></div>
+            <div class="side-status">v1.2 · 39 条规则 · 遥测关闭</div>
+          </div>
+        </aside>
+
+        <main class="main">
+          <header class="topbar">
+            <div><h1 id="page-title">空间总览</h1><p id="page-subtitle">看清占用，安全释放</p></div>
+            <div class="topbar-actions">
+              <span class="health" id="health-badge">只读 · 未执行任何清理</span>
+              <button id="btn-cancel-scan" class="btn hidden">取消扫描</button>
+              <button id="btn-scan-top" class="btn primary">开始扫描</button>
+            </div>
+          </header>
+          <div id="scan-progress" class="scan-progress hidden" aria-live="polite">
+            <div class="scan-progress-track"><div id="scan-progress-bar" class="scan-progress-bar"></div></div>
+            <span id="scan-progress-label" class="scan-progress-label">准备扫描…</span>
+          </div>
+
+          <div class="module-hero" id="module-hero">
+            <div class="hero-left">
+              <div class="hero-eyebrow" id="hero-eyebrow">磁盘 C: · 1 TB SSD · 物理口径</div>
+              <div class="hero-title num" id="hero-title">186 GB <small>可用</small></div>
+              <div class="hero-desc" id="hero-desc">已用 814 GB · 其中 63.2 GB 为预计释放（彻底清除后）</div>
+              <div class="hero-stats" id="hero-stats"></div>
+            </div>
+            <div class="hero-ring">
+              <svg viewBox="0 0 76 76" width="76" height="76" role="img" aria-label="磁盘已用占比 81%"><circle cx="38" cy="38" r="32" fill="none" stroke="#ffffff" stroke-width="8"/><circle cx="38" cy="38" r="32" fill="none" stroke="#378ADD" stroke-width="8" stroke-linecap="round" stroke-dasharray="201" stroke-dashoffset="38" transform="rotate(-90 38 38)"/></svg>
+              <div class="hero-ring-label num">81%<small>已用</small></div>
+            </div>
+          </div>
+
+          <div class="views" id="views">
+            <section class="view active" id="view-overview">
+              <h3 class="section-label">待办模块 <span>点击磁贴进入详情 · 不自动执行任何清理</span></h3>
+              <div class="tiles" id="tiles"></div>
+
+              <h3 class="section-label">空间透镜 <span>借鉴 Space Lens · 只读下钻，不提供删除</span></h3>
+              <div class="lens">
+                <div class="lens-list"><div class="lens-list-head"><span>按大小排序</span><span>物理口径</span></div><div id="lens-rows"></div></div>
+                <div class="lens-map-wrap">
+                  <div class="breadcrumb" id="lens-crumb"></div>
+                  <div class="lens-map" id="lens-map"></div>
+                  <div class="lens-foot" id="lens-foot">点击方块可下钻子目录。空间透镜为只读视图，删除必须走「缓存清理 → 隔离区 → 彻底清除」。</div>
+                </div>
+              </div>
+
+              <div class="two-col">
+                <div class="card">
+                  <div class="card-head"><h2>已用空间趋势</h2><span class="kv">近 14 天 · 物理口径</span></div>
+                  <svg class="spark" viewBox="0 0 600 90" role="img" preserveAspectRatio="none"><title>近 14 天已用空间持续上升，逼近 92% 告警线</title>
+                    <line x1="0" y1="26" x2="600" y2="26" stroke="var(--line)" stroke-width="1" stroke-dasharray="3 4"/><line x1="0" y1="56" x2="600" y2="56" stroke="var(--line)" stroke-width="1" stroke-dasharray="3 4"/><line x1="0" y1="84" x2="600" y2="84" stroke="var(--line)" stroke-width="1" stroke-dasharray="3 4"/>
+                    <line x1="0" y1="16" x2="600" y2="16" stroke="#E24B4A" stroke-width="1" stroke-dasharray="4 4"/><text x="596" y="12" text-anchor="end" font-size="11" fill="#E24B4A">92% 告警线</text>
+                    <path d="M0 67 L46 64 L92 65 L138 60 L184 54 L230 56 L276 50 L323 45 L369 46 L415 40 L461 33 L508 35 L554 28 L600 23 L600 86 L0 86 Z" fill="#378ADD" fill-opacity="0.10"/>
+                    <path d="M0 67 L46 64 L92 65 L138 60 L184 54 L230 56 L276 50 L323 45 L369 46 L415 40 L461 33 L508 35 L554 28 L600 23" fill="none" stroke="#378ADD" stroke-width="2" stroke-linejoin="round"/>
+                  </svg>
+                  <div class="kv">近 7 天 +18.4 GB · 归类：运维累积 · 主要来自 pnpm store 与 Docker VHDX</div>
+                </div>
+                <div class="card">
+                  <div class="card-head"><h2>可逆状态 <span class="kv">常驻</span></h2></div>
+                  <div class="qbox"><b id="q-title">批次 #a3f1 · 隔离中 4.2 GB</b><span id="q-sub">空间尚未释放 · 保留期剩余 87 天</span></div>
+                  <div class="track"><div style="width:97%;background:#BA7517"></div></div>
+                  <div class="btn-row"><button class="btn" id="btn-quick-restore">恢复</button><button class="btn danger-outline" data-goto="batches">彻底清除</button></div>
+                  <div class="kv" style="margin-top:8px">彻底清除后才真正释放空间，且不可恢复。移动文件本身不腾空间。</div>
+                  <div class="steps-flow"><span>扫描</span><span>·</span><span>审阅</span><span>·</span><span class="on" id="flow-current">隔离</span><span>·</span><span>清除 / 恢复</span></div>
+                </div>
+              </div>
+            </section>
+
+            <section class="view" id="view-clean">
+              <div class="notice safe" style="margin-bottom:12px"><strong>扫描结果只是候选，不会直接删除任何文件。</strong>结果按类别分组（借鉴 CleanMyMac Cleanup）；勾选并二次确认后移动到隔离区。同一磁盘内移动<strong>不会立即腾出空间</strong>。</div>
+              <div class="toolbar">
+                <div class="toolbar-left"><button class="btn" id="btn-select-l1">全选 L1</button><button class="btn" id="btn-clear-sel">清空选择</button><span class="sel-count" id="sel-count">已选 0 项 · 预计释放 0 B · 移动到隔离区不会立即释放空间</span></div>
+                <button class="btn danger" id="btn-clean" disabled>清理选中项…</button>
+              </div>
+              <div class="filterbar"><input class="input" id="filter-text" placeholder="搜索工具或路径…" aria-label="搜索候选"/><select class="input" id="filter-level" aria-label="按级别筛选"><option value="">全部级别</option><option value="L1">L1 可重建</option><option value="L2">L2 需确认</option><option value="L3">L3 禁删</option><option value="X">X 只读</option></select><select class="input" id="filter-sort" aria-label="排序"><option value="risk">按清理优先级</option><option value="size">按体积（不表示优先级）</option></select></div>
+              <div id="candidate-groups"></div>
+            </section>
+
+            <section class="view" id="view-projects">
+              <div class="notice" style="margin-bottom:12px">项目扫描为<strong>只读</strong>：仅提示长期未动的项目与可重建产物体积，不提供任何删除项目的操作。</div>
+              <div class="toolbar"><div class="toolbar-left"><span class="sel-count">4 个项目 · 可重建产物合计 8.6 GB · L2 默认不勾选</span></div><button class="btn" id="btn-projects">扫描项目目录</button></div>
+              <div class="card table-card"><table class="table"><thead><tr><th>项目</th><th class="num">未活跃</th><th class="num">总占用</th><th class="num">可重建产物</th><th>建议</th><th>状态</th></tr></thead><tbody>
+                <tr><td>qr-tool <span class="path mono">D:\repos\qr-tool</span></td><td class="num">146 天</td><td class="num">1.9 GB</td><td class="num">1.4 GB</td><td>长期未动，可归档后手动处理</td><td><span class="badge">只读画像</span></td></tr>
+                <tr><td>devclean <span class="path mono">C:\...\devclean</span></td><td class="num">1 天</td><td class="num">3.2 GB</td><td class="num">2.8 GB</td><td>活跃项目，不建议清理 target</td><td><span class="badge">活跃</span></td></tr>
+                <tr><td>blog-theme <span class="path mono">D:\repos\blog-theme</span></td><td class="num">89 天</td><td class="num">620 MB</td><td class="num">410 MB</td><td>有未提交变更，已排除</td><td><span class="badge blocked">已排除</span></td></tr>
+                <tr><td>scratch-api <span class="path mono">C:\...\scratch-api</span></td><td class="num">212 天</td><td class="num">4.1 GB</td><td class="num">3.9 GB</td><td>非版本库，仅供参考</td><td><span class="badge">只读画像</span></td></tr>
+              </tbody></table></div>
+            </section>
+
+            <section class="view" id="view-environments">
+              <div class="notice warn" style="margin-bottom:12px">本页为<strong>只读盘点</strong>（PRD §17）。虚拟磁盘内部删除文件不等于 Windows 侧释放；下列动作均为引导命令，不在应用内自动执行。</div>
+              <div class="env-grid">
+                <div class="env-card"><h3>WSL2 · ext4.vhdx <span class="level x">X 只读</span></h3><div class="v num">22.4 GB</div><div class="k">虚拟盘内可用 8.1 GB / 物理盘可回收约 6 GB（需压缩）。路径以注册表 Lxss\BasePath 为准。</div><div class="cmd mono">wsl --shutdown → Optimize-VHD -Mode Full</div></div>
+                <div class="env-card"><h3>Docker Desktop <span class="level x">X 只读</span></h3><div class="v num">18.7 GB</div><div class="k">docker_data.vhdx 只涨不缩；镜像 / build cache / volumes 需分口径统计。</div><div class="cmd mono">docker system df -v · docker builder prune</div></div>
+                <div class="env-card"><h3>Windows 系统级 <span class="level x">X 只读</span></h3><div class="v num">31.2 GB</div><div class="k">WinSxS / SoftwareDistribution / Windows.old / 还原点。提权与不可逆动作永不自动化。</div><div class="cmd mono">Dism.exe /Online /Cleanup-Image /AnalyzeComponentStore</div></div>
+              </div>
+              <div class="card" style="margin-top:14px"><div class="card-head"><h2>双口径说明</h2><span class="tag">口径诚实原则</span></div><div class="kv">「虚拟盘内可用」是 WSL / Docker 内部视角；「物理盘可回收」是 Windows 侧视角，只有执行 fstrim + 关机 + VHDX 压缩后才成立。两个数字不得混排在同一个「预计释放」里。</div></div>
+            </section>
+
+            <section class="view" id="view-batches">
+              <div class="notice" style="margin-bottom:12px">每个批次都有清单与哈希校验。默认「整批撤销」会把文件放回原路径；「彻底清除」才会删除隔离副本、真正释放空间，且不可撤销。</div>
+              <div class="card"><div class="card-head"><h2>四段式状态机</h2><span class="tag">常驻可见</span></div><div class="timeline">
+                <div class="tl-item done"><b>01 只读扫描</b><p>生成候选与判定依据，不改动任何文件。</p></div>
+                <div class="tl-item done"><b>02 逐项审阅与二次确认</b><p>按类别分组展示路径、级别、清理后果、预计释放（彻底清除后口径）。</p></div>
+                <div class="tl-item done"><b>03 移动到隔离区</b><p>先写 manifest（JSON + SHA-256）再移动；空间不变，可整批撤销。</p></div>
+                <div class="tl-item"><b>04 彻底清除</b><p>显式输入 PURGE 后删除隔离副本；空间真正释放，不可恢复。</p></div>
+              </div></div>
+              <div id="batch-list"></div>
+            </section>
+
+            <section class="view" id="view-settings">
+              <div class="settings-grid">
+                <div class="card"><div class="card-head"><h2>规则库</h2><span class="tag">v1.2.0 · 39 条</span></div><div class="kv">规则包使用 Ed25519 验签；L3 硬保护规则不可被削弱或移除。离线时保持本地规则可用。</div><div class="btn-row"><button class="btn" id="btn-update">检查更新</button></div></div>
+                <div class="card"><div class="card-head"><h2>匿名遥测</h2><span class="tag">已关闭</span></div><div class="kv">仅上报匿名聚合指标；路径、文件名、项目名与内容永不采集。关闭后不发出任何请求。</div><div class="btn-row"><button class="btn" id="btn-telemetry">清空本地队列</button></div></div>
+                <div class="card wide"><div class="card-head"><h2>项目产物扫描范围</h2><span class="tag">L2 · 默认不勾选</span></div><div class="kv">仅扫描带 manifest 工程中的 node_modules / target / dist / bin / obj，只统计目录大小，不打开文件。</div><label class="confirm-check"><input type="checkbox" id="artifacts-toggle" checked /> 扫描项目内可重建产物（下次扫描生效）</label><input class="input" id="project-roots-input" placeholder="多个项目根目录用英文逗号分隔" /></div>
+                <div class="card wide"><div class="card-head"><h2>排除目录</h2><span class="tag">白名单优先于所有规则</span></div><input class="input" id="excluded-input" placeholder="C:\work\keep,D:\repos\important" /><div class="btn-row"><button class="btn" id="btn-save-excluded">保存排除目录</button><span class="kv">留空则使用自动探测的目录</span></div></div>
+                <div class="card wide"><div class="card-head"><h2>设计令牌与动效</h2><span class="tag">v2</span></div><div class="kv">语义色锁死；5 个模块 tint 仅用于磁贴与 hero。卡片 hover 位移 1px + 极轻阴影，模块色调过渡 120ms；prefers-reduced-motion 下全部关闭。</div></div>
+              </div>
+            </section>
+          </div>
+
+          <div id="scan-overlay" class="scan-overlay hidden" aria-live="polite">
+            <div class="ring-big">
+              <svg viewBox="0 0 170 170" width="170" height="170" role="img" aria-label="扫描进度"><circle cx="85" cy="85" r="72" fill="none" stroke="#e4e8ee" stroke-width="10"/><circle id="ring-progress" cx="85" cy="85" r="72" fill="none" stroke="#378ADD" stroke-width="10" stroke-linecap="round" stroke-dasharray="452" stroke-dashoffset="452"/></svg>
+              <div class="ring-big-label num"><b id="ring-pct">0%</b><small>扫描进度</small></div>
+            </div>
+            <div class="scan-phase" id="scan-phase">探测缓存路径…</div>
+            <div class="scan-sub" id="scan-sub">只读遍历，不改动任何文件。可随时取消，取消后保留上次结果。</div>
+            <button class="btn" id="btn-cancel-overlay">取消扫描</button>
+          </div>
+
+          <div id="modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="modal-title">
+            <div class="modal-backdrop" data-close="modal"></div>
+            <div class="modal-panel">
+              <h2 id="modal-title">确认清理</h2>
+              <p class="modal-desc">以下项目将被<strong>移动到应用隔离区</strong>，不会永久删除，空间也不会立即释放。请逐条核对路径与清理后果。</p>
+              <div class="modal-stats" id="modal-stats"></div>
+              <div class="modal-items" id="modal-items"></div>
+              <div class="modal-notes">L3 与正在运行的程序缓存不可选中。彻底清除隔离副本后才真正释放空间，且不可恢复。</div>
+              <label class="confirm-check"><input type="checkbox" id="modal-confirm" /> 我已核对以上路径与后果，确认执行</label>
+              <div class="modal-actions"><button class="btn" data-close="modal">取消</button><button class="btn danger" id="btn-modal-exec" disabled>执行清理</button></div>
+            </div>
+          </div>
+
+          <div id="purge-modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="purge-title">
+            <div class="modal-backdrop" data-close="purge-modal"></div>
+            <div class="modal-panel">
+              <h2 id="purge-title">彻底清除批次（不可撤销）</h2>
+              <p class="modal-desc danger-text">此操作会永久删除隔离区中的副本并<strong>真正释放磁盘空间</strong>，执行后该批次<strong>无法再撤销</strong>。</p>
+              <div class="kv" id="purge-batch-id"></div>
+              <label class="confirm-check" for="purge-input">输入 <code class="mono">PURGE</code> 以确认：</label>
+              <input class="input mono" id="purge-input" placeholder="PURGE" autocomplete="off" />
+              <div class="modal-actions"><button class="btn" data-close="purge-modal">取消</button><button class="btn danger-outline" id="btn-purge-exec" disabled>彻底清除并释放空间</button></div>
+            </div>
+          </div>
+
+          <div id="toast" class="toast hidden" role="status"></div>
+        </main>
+      </div>
+    </div>
+    <p class="footnote">「待办模块」「空间透镜」「环形扫描仪表」「只读建议」为 v2 参考 CleanMyMac 新增；Smart Care 一键全自动、完成庆祝动画、3D 拟物、可直接删除文件夹等模式明确不借鉴。原型交互为前端模拟。</p>
+  </section>
+
+  <section class="doc-section" id="doc-ref">
+    <h2 class="section-title">借鉴清单</h2>
+    <div class="card"><table class="ref-table"><thead><tr><th>CleanMyMac 5 模式</th><th>落到 DevClean v2</th><th>保留的安全语义</th></tr></thead><tbody>
+      <tr><td>智能呵护 · 磁贴式待办首页</td><td>概览页 5 张模块磁贴（包缓存 / 项目产物 / 编辑器与 AI 工具 / 容器与虚拟盘 / 系统级）</td><td>磁贴只是入口与只读状态，点击进入详情逐项确认，不自动执行</td></tr>
+      <tr><td>Space Lens · 气泡/矩形磁盘地图 + 目录列表</td><td>空间透镜：treemap + 按大小排序列表 + 面包屑下钻</td><td>只读，点击只下钻不删除；删除必须走隔离区 + manifest</td></tr>
+      <tr><td>3D 动画扫描仪表</td><td>中央环形进度 + 阶段文案 + 取消，进度条仍吸顶常驻</td><td>环形只表示进度，不表示「健康分数」；无完成庆祝动画</td></tr>
+      <tr><td>彩色玻璃质感 · 菜单切换色调变化</td><td>5 个低饱和模块 tint，hero 与选中态 120ms 过渡</td><td>语义色锁死；禁止渐变 / 发光 / 模糊 / 3D 拟物</td></tr>
+      <tr><td>侧栏底部常驻「助手」</td><td>「只读建议」卡：健康度、待办、保留期提醒</td><td>只给诊断与引导，不含任何执行按钮，不采集路径数据</td></tr>
+      <tr><td>Cleanup 按类型分组 + 每项可节省空间</td><td>缓存清理按类别分组卡片，组头显示预计释放与级别</td><td>折叠态仍显示后果摘要；L2 默认不勾、L3/X 不可选</td></tr>
+      <tr><td>Smart Scan 产出可审阅步骤</td><td>步骤条常驻：扫描 → 审阅 → 确认 → 隔离 → 清除 / 恢复</td><td>与 PRD §16.3 四段式语义一一对应</td></tr>
+    </tbody></table></div>
+    <h2 class="section-title">明确不借鉴</h2>
+    <div class="card"><table class="ref-table"><thead><tr><th>CleanMyMac 做法</th><th>不借鉴的原因</th></tr></thead><tbody>
+      <tr><td>Smart Care 一键全自动组合扫描</td><td>与「禁止自动静默清理、逐项二次确认」红线冲突</td></tr>
+      <tr><td>扫描完成庆祝动画 / 彩带 / 情绪化文案</td><td>测量仪器不制造情绪；状态变化用中性文案</td></tr>
+      <tr><td>3D 拟物插画、彩色玻璃渐变作为主视觉</td><td>开发者工具需要信息密度与长时间可读性</td></tr>
+      <tr><td>官网式社会证明、统计数字、试用 CTA</td><td>桌面工具内不需要营销层</td></tr>
+      <tr><td>「junk / 垃圾」贬义标签</td><td>候选项是开发者自己产生的可重建缓存，不是垃圾</td></tr>
+      <tr><td>Space Lens 中直接选中并删除文件夹</td><td>DevClean 空间透镜只读，删除必须走隔离区 + manifest 撤销</td></tr>
+      <tr><td>助手推送「立即优化」</td><td>助手只做诊断与提醒，动作由用户发起</td></tr>
+    </tbody></table></div>
+    <h2 class="section-title">调研来源</h2>
+    <div class="card"><ul class="src-list">
+      <li>cleanmymac.com 官网（模块介绍、Space Lens、Cloud Cleanup、My Clutter）</li>
+      <li>TheSweetBits《CleanMyMac Review 2026》（Smart Scan 流程、Space Lens 交互、模块评测）</li>
+      <li>MacPaw 新版发布报道，百度开发者中心 2024-12-17（磁贴布局、助手、6 大功能、3D 动画界面）</li>
+      <li>AppleInsider 2024-07-29（右上角助手与提醒机制）</li>
+      <li>百度百科「CleanMyMac」词条（空间透镜、我的杂乱、模块清单）</li>
+    </ul></div>
+    <p class="footnote">完整取舍与对 v1 条款的修订见 DevClean-UI风格与交互设计规范-v1.md §9。设计阶段产物，未改动运行代码。</p>
+  </section>
+</div>
+
+<script>
+(function(){
+  "use strict";
+  var $=function(s,r){return (r||document).querySelector(s)};
+  var $$=function(s,r){return Array.prototype.slice.call((r||document).querySelectorAll(s))};
+
+  /* ---------- design system ---------- */
+  var colors=[
+    ["页面底","--bg","#f7f8fa"],["表面","--surface","#ffffff"],["表头底","--surface-sunken","#fbfcfd"],
+    ["主文本","--text","#1c2430"],["次文本","--muted","#667085"],["弱文本","--faint","#98a2b3"],
+    ["信息 / 主操作","--blue","#185fa5"],["信息底","--blue-soft","#e6f1fb"],
+    ["安全 / L1","--green","#0f6e56"],["安全底","--green-soft","#e1f5ee"],
+    ["需确认 / L2","--amber","#854f0b"],["需确认底","--amber-soft","#faeeda"],
+    ["危险 / L3","--red","#a32d2d"],["危险底","--red-soft","#fcebeb"],
+    ["只读边界 / X","--slate","#475467"],["只读边界底","--slate-soft","#eef1f5"]
+  ];
+  function swatchHTML(list){return list.map(function(c){return '<div class="sw"><div class="sw-fill" style="background:'+c[2]+'"></div><div class="sw-meta"><b>'+c[0]+'</b>'+c[1]+'<br><span class="mono">'+c[2]+'</span></div></div>'}).join("")}
+  $("#swatches").innerHTML=swatchHTML(colors);
+  var tints=[
+    ["包缓存","--tint-cache","#eef4fb"],["项目产物","--tint-artifacts","#f0f5ea"],
+    ["编辑器 / AI","--tint-editor","#f5f1fb"],["容器 / 虚拟盘","--tint-env","#edf5f4"],
+    ["系统级","--tint-system","#f8f3ea"],["包缓存主色","--mod-cache","#378ADD"],
+    ["项目产物主色","--mod-artifacts","#639922"],["编辑器主色","--mod-editor","#7F77DD"],
+    ["容器主色","--mod-env","#1D9E75"],["系统级主色","--mod-system","#BA7517"]
+  ];
+  $("#tint-swatches").innerHTML=swatchHTML(tints);
+  var types=[["11px","脚注 / 表头","11px"],["12px","正文 / 说明","12px"],["13px","控件","13px"],["14px","卡片标题","14px"],["16px","页面标题","16px"],["20px","文档标题","20px"],["26px","模块主读数","26px"]];
+  $("#type-scale").innerHTML=types.map(function(t){return '<div class="type-row"><span>'+t[0]+' · '+t[1]+'</span><span style="font-size:'+t[2]+';font-weight:500">空间总览 <span class="num">63.2 GB</span></span><span class="num" style="margin-left:auto;color:var(--muted);font-size:11px">字重仅 400 / 500</span></div>'}).join("");
+  var demo=[["包缓存","#378ADD","16.1 GB","L1 · 4 项"],["项目产物","#639922","8.6 GB","L2 · 1 项"],["编辑器与 AI","#7F77DD","2.4 GB","L1 / L3"],["容器与虚拟盘","#1D9E75","47.2 GB","X 只读"],["系统级","#BA7517","31.2 GB","X 只读"]];
+  $("#tile-demo").innerHTML=demo.map(function(d){return '<div class="tile"><div class="ico" style="background:'+d[1]+'">'+d[0].charAt(0)+'</div><b>'+d[0]+'</b><div class="v num">'+d[2]+'</div><small>'+d[3]+' · 点击进入详情</small></div>'}).join("");
+  var states=[
+    ["扫描中","蓝色","环形仪表 + 吸顶进度条 + 取消"],["取消中","蓝色禁用","「正在取消…」+ disabled"],
+    ["扫描失败","红色","内联错误条 + 错误码 + 重试"],["L1 可重建","绿色","徽章 L1 + 可选中"],
+    ["L2 需确认","琥珀","徽章 L2 + 默认不勾 + 后果列"],["L3 禁删","红色","徽章 L3 + checkbox disabled + 行底色"],
+    ["X 只读边界","石板","徽章 X 只读 + 引导命令"],["隔离中","琥珀","状态条常驻 + 保留期倒计时"],
+    ["已彻底清除","中性","终态 + 已真正释放 X GB + 按钮禁用"]
+  ];
+  $("#state-grid").innerHTML=states.map(function(s){return '<div class="state"><b>'+s[0]+' · '+s[1]+'</b><small>'+s[2]+'</small></div>'}).join("");
+
+  /* ---------- doc tabs ---------- */
+  $$(".doc-tab").forEach(function(b){b.addEventListener("click",function(){
+    $$(".doc-tab").forEach(function(x){x.classList.remove("active")});b.classList.add("active");
+    $$(".doc-section").forEach(function(x){x.classList.remove("active")});
+    $("#doc-"+b.dataset.doctab).classList.add("active");
+  })});
+  function showApp(){$$(".doc-tab").forEach(function(x){x.classList.toggle("active",x.dataset.doctab==="app")});$$(".doc-section").forEach(function(x){x.classList.toggle("active",x.id==="doc-app")})}
+
+  /* ---------- module theme + navigation ---------- */
+  var modules={
+    overview:{title:"空间总览",sub:"看清占用，安全释放",tint:"#eef4fb",accent:"#378ADD",eyebrow:"磁盘 C: · 1 TB SSD · 物理口径",hero:'186 GB <small>可用</small>',desc:"已用 814 GB · 其中 63.2 GB 为预计释放（彻底清除后）",stats:[["63.2 GB","可安全回收"],["+18.4 GB","近 7 天增长"],["11 天","预计满盘"]]},
+    clean:{title:"缓存清理",sub:"逐项核对，先移动后释放",tint:"#eef4fb",accent:"#378ADD",eyebrow:"63 个候选项 · 39 条规则 · 只读扫描",hero:'63.2 GB <small>预计释放</small>',desc:"L1 42 项 / L2 21 项 · 13 项因保护规则或程序占用被挡住",stats:[["42 项","L1 可重建"],["21 项","L2 需确认"],["0 项","已选中"]]},
+    projects:{title:"项目扫描",sub:"只读画像，不删除项目本体",tint:"#f0f5ea",accent:"#639922",eyebrow:"4 个项目 · 自动探测根目录",hero:'8.6 GB <small>可重建产物</small>',desc:"L2 默认不勾选 · 有未提交变更或非版本库项目已排除",stats:[["4 个","项目"],["1 个","已排除"],["0","删除入口"]]},
+    environments:{title:"环境占用",sub:"WSL / Docker / 系统级只读盘点",tint:"#edf5f4",accent:"#1D9E75",eyebrow:"PRD §17 · 跨边界只读 · 双口径",hero:'72.3 GB <small>只读盘点</small>',desc:"虚拟磁盘只涨不缩 · 应用内不执行任何提权或不可逆动作",stats:[["22.4 GB","WSL2 VHDX"],["18.7 GB","Docker"],["31.2 GB","系统级"]]},
+    batches:{title:"清理记录",sub:"可整批撤销，彻底清除才释放",tint:"#f8f3ea",accent:"#BA7517",eyebrow:"manifest + SHA-256 · 批次可审计",hero:'4.2 GB <small>隔离中</small>',desc:"空间尚未释放 · 保留期剩余 87 天 · 彻底清除后才真正释放",stats:[["1 个","待处理批次"],["87 天","保留期"],["0 GB","已真正释放"]]},
+    settings:{title:"规则与设置",sub:"规则、白名单与隐私",tint:"#f5f1fb",accent:"#7F77DD",eyebrow:"v1.2.0 · Ed25519 验签 · 遥测关闭",hero:'39 条 <small>规则</small>',desc:"L3 硬保护规则不可削弱或移除 · 排除目录白名单优先于所有规则",stats:[["39 条","静态规则"],["关闭","匿名遥测"],["90 天","隔离保留期"]]}
+  };
+  function goto(tab){
+    var m=modules[tab];if(!m)return;
+    $("#window").style.setProperty("--active-tint",m.tint);
+    $("#window").style.setProperty("--active-accent",m.accent);
+    $$(".nav-item").forEach(function(x){x.classList.toggle("active",x.dataset.tab===tab)});
+    $$(".view").forEach(function(x){x.classList.toggle("active",x.id==="view-"+tab)});
+    $("#page-title").textContent=m.title;$("#page-subtitle").textContent=m.sub;
+    $("#hero-eyebrow").textContent=m.eyebrow;$("#hero-title").innerHTML=m.hero;$("#hero-desc").textContent=m.desc;
+    $("#hero-stats").innerHTML=m.stats.map(function(s){return '<div class="hero-stat"><b class="num">'+s[0]+'</b>'+s[1]+'</div>'}).join("");
+    $("#views").scrollTop=0;
+  }
+  $$(".nav-item").forEach(function(b){b.addEventListener("click",function(){goto(b.dataset.tab)})});
+  $$("[data-goto]").forEach(function(b){b.addEventListener("click",function(){showApp();goto(b.dataset.goto)})});
+
+  /* ---------- tiles ---------- */
+  var tiles=[
+    {name:"包缓存",ico:"P",color:"var(--mod-cache)",size:"16.1 GB",note:"pnpm / npm / yarn / Cargo",level:"L1",tab:"clean"},
+    {name:"项目产物",ico:"N",color:"var(--mod-artifacts)",size:"8.6 GB",note:"node_modules / target / dist",level:"L2",tab:"clean"},
+    {name:"编辑器与 AI",ico:"E",color:"var(--mod-editor)",size:"2.4 GB",note:"VS Code / Cursor / Claude",level:"L1",tab:"clean"},
+    {name:"容器与虚拟盘",ico:"D",color:"var(--mod-env)",size:"47.2 GB",note:"WSL2 / Docker · 只读",level:"X",tab:"environments"},
+    {name:"系统级",ico:"S",color:"var(--mod-system)",size:"31.2 GB",note:"WinSxS / 更新缓存 · 只读",level:"X",tab:"environments"}
+  ];
+  $("#tiles").innerHTML=tiles.map(function(t,i){
+    var cls=t.level==="L1"?"l1":t.level==="L2"?"l2":"x";
+    return '<div class="module-tile" data-tile="'+i+'"><div class="tile-ico" style="background:'+t.color+'">'+t.ico+'</div><div class="tile-name">'+t.name+'</div><div class="tile-value num">'+t.size+'</div><div class="tile-note">'+t.note+'</div><div class="tile-foot"><span class="level '+cls+'">'+t.level+'</span><button class="tile-go">查看 →</button></div></div>';
+  }).join("");
+  $$("[data-tile]").forEach(function(el){el.addEventListener("click",function(){goto(tiles[+el.dataset.tile].tab);toast("已进入「"+tiles[+el.dataset.tile].name+"」详情 · 未执行任何清理")})});
+
+  /* ---------- Space Lens (read-only treemap) ---------- */
+  var lensRoot=[
+    {name:"未归因 / 用户数据",gb:341,color:"#BA7517",children:[["Downloads",96],["Documents",88],["Desktop",62],["Pictures",54],["其他",41]]},
+    {name:"系统与受保护",gb:268,color:"#888780",children:[["Windows",142],["Program Files",76],["恢复分区",50]]},
+    {name:"已识别开发工具",gb:142,color:"#378ADD",children:[["pnpm store",54],["项目目录",44],["编辑器缓存",30],["其他工具",14]]},
+    {name:"可安全回收",gb:63,color:"#1D9E75",children:[["L1 缓存",42],["L2 产物",21]]},
+    {name:"空闲",gb:186,color:"#d3d9e2",children:[]}
+  ];
+  var lensPath=[];
+  function lensData(){
+    if(!lensPath.length)return lensRoot;
+    var parent=lensRoot[lensPath[0]];
+    return (parent.children||[]).map(function(c,i){return {name:c[0],gb:c[1],color:parent.color,children:[],leaf:true,pi:i}});
+  }
+  function renderLens(){
+    var data=lensData();
+    var crumb='<button data-crumb="-1">C:\\</button>';
+    if(lensPath.length){crumb+='<span>›</span><span>'+lensRoot[lensPath[0]].name+'</span>'}
+    $("#lens-crumb").innerHTML=crumb+(lensPath.length?'<span style="margin-left:auto">只读下钻 · 无删除入口</span>':'<span style="margin-left:auto">点击方块下钻</span>');
+    $$("[data-crumb]").forEach(function(b){b.addEventListener("click",function(){lensPath=[];renderLens()})});
+    var sorted=data.slice().sort(function(a,b){return b.gb-a.gb});
+    $("#lens-rows").innerHTML=sorted.map(function(d,i){return '<div class="lens-row" data-lens-row="'+i+'"><i style="background:'+d.color+'"></i><b>'+d.name+'</b><span class="num">'+d.gb+' GB</span></div>'}).join("");
+    var positions=["grid-column:1;grid-row:1 / 3","grid-column:2;grid-row:1","grid-column:2;grid-row:2","grid-column:3;grid-row:1","grid-column:3;grid-row:2"];
+    $("#lens-map").innerHTML=data.slice(0,5).map(function(d,i){
+      var clickable=!lensPath.length&&d.children&&d.children.length;
+      return '<div class="lens-cell" data-lens-cell="'+i+'" style="'+positions[i]+';background:'+d.color+'"><b>'+d.name+'</b><small class="num">'+d.gb+' GB</small><span class="drill">'+(clickable?'点击下钻 ›':'只读')+'</span></div>';
+    }).join("");
+    $$("[data-lens-cell]").forEach(function(el){el.addEventListener("click",function(){
+      var i=+el.dataset.lensCell;
+      if(!lensPath.length&&lensRoot[i]&&lensRoot[i].children&&lensRoot[i].children.length){lensPath=[i];renderLens();toast("空间透镜已下钻至「"+lensRoot[i].name+"」· 只读视图")}
+      else{toast("「"+data[i].name+"」为只读目录 · 删除需走缓存清理流程")}
+    })});
+    $$("[data-lens-row]").forEach(function(el){el.addEventListener("click",function(){
+      $$("[data-lens-row]").forEach(function(x){x.classList.remove("on")});el.classList.add("on");
+    })});
+    $("#lens-foot").textContent=lensPath.length?"当前为「"+lensRoot[lensPath[0]].name+"」的子目录，点击面包屑返回。空间透镜只读，不提供批量选择删除。":"点击方块可下钻子目录。空间透镜为只读视图，删除必须走「缓存清理 → 隔离区 → 彻底清除」。";
+  }
+  renderLens();
+
+  /* ---------- toast ---------- */
+  var toastTimer=null;
+  function toast(msg,isError){var t=$("#toast");t.textContent=msg;t.classList.remove("hidden");t.style.background=isError?"var(--red)":"var(--text)";clearTimeout(toastTimer);toastTimer=setTimeout(function(){t.classList.add("hidden")},2800)}
+
+  /* ---------- candidates (grouped, CleanMyMac style) ---------- */
+  var candidates=[
+    {id:"c1",group:0,level:"L1",tool:"pnpm",path:"C:\\Users\\dongp\\AppData\\Local\\pnpm\\store\\v3",size:9.2,gb:"9.2 GB",reason:"pnpm store path · 官方内容寻址缓存",hint:"首次 install 重新下载 · 约 3 天复发",ok:true},
+    {id:"c2",group:0,level:"L1",tool:"yarn",path:"C:\\Users\\dongp\\AppData\\Local\\Yarn\\Cache",size:5.0,gb:"5.0 GB",reason:"yarn cache dir · 可重建",hint:"首次 yarn install 重新拉取 · 复发快",ok:true},
+    {id:"c3",group:0,level:"L1",tool:"npm",path:"C:\\Users\\dongp\\AppData\\Local\\npm-cache",size:2.1,gb:"2.1 GB",reason:"npm config get cache · _cacache",hint:"npm install 重新下载 · 可用 cache verify 替代",ok:true},
+    {id:"c4",group:0,level:"L1",tool:"Cargo",path:"C:\\Users\\dongp\\.cargo\\registry\\cache",size:1.8,gb:"1.8 GB",reason:"CARGO_HOME + registry\\cache 后缀",hint:"cargo build 重新下载 crate",ok:true},
+    {id:"c5",group:1,level:"L2",tool:"项目产物",path:"D:\\repos\\qr-tool\\node_modules",size:8.6,gb:"8.6 GB",reason:"检测到 package.json · 默认不勾选",hint:"下次 npm install 重建 · 需确认无手工改动",ok:true},
+    {id:"c6",group:2,level:"L3",tool:"VS Code",path:"C:\\Users\\dongp\\AppData\\Roaming\\Code\\User",size:0.006,gb:"6 MB",reason:"用户配置 / 会话数据 · 硬保护",hint:"禁止清理 · 含设置、密钥、扩展状态",ok:false},
+    {id:"c7",group:2,level:"L3",tool:"VS Code",path:"C:\\Users\\dongp\\AppData\\Roaming\\Code\\Cache",size:0.006,gb:"6 MB",reason:"Code.exe 正在运行 · 已阻断",hint:"请先退出 VS Code 后再扫描",ok:false},
+    {id:"c8",group:2,level:"X",tool:"Docker",path:"%LOCALAPPDATA%\\Docker\\wsl\\disk\\docker_data.vhdx",size:6.1,gb:"6.1 GB",reason:"虚拟磁盘只读盘点 · 双口径",hint:"引导 docker builder prune · 应用内不执行",ok:false}
+  ];
+  var groups=[
+    {name:"包管理器缓存",note:"L1 · 官方缓存，可重建",hint:"后果摘要：清理后首次 install 会重新下载依赖，约 3 天复发",color:"var(--mod-cache)"},
+    {name:"项目内可重建产物",note:"L2 · 默认不勾选",hint:"后果摘要：下次 install / build 重建，需确认无手工改动",color:"var(--mod-artifacts)"},
+    {name:"受保护与只读",note:"L3 禁删 / X 只读 · 无清理入口",hint:"后果摘要：禁止清理；只读项仅展示诊断与引导命令",color:"var(--slate)"}
+  ];
+  var selected={};
+  function renderCandidates(){
+    var q=($("#filter-text").value||"").toLowerCase(),lv=$("#filter-level").value,sort=$("#filter-sort").value;
+    var html="";
+    groups.forEach(function(g,gi){
+      var list=candidates.filter(function(c){return c.group===gi&&(!q||(c.tool+" "+c.path).toLowerCase().indexOf(q)>=0)&&(!lv||c.level===lv)});
+      if(sort==="size")list=list.slice().sort(function(a,b){return b.size-a.size});
+      if(!list.length)return;
+      var sum=list.reduce(function(a,c){return a+c.size},0);
+      html+='<div class="group"><div class="group-head" data-group="'+gi+'"><span class="caret">▾</span><b>'+g.name+'</b><span class="g-size num">'+sum.toFixed(1)+' GB</span><span class="g-note">'+g.note+' · '+list.length+' 项</span></div><div class="group-hint">'+g.hint+'</div><div class="group-body" id="group-body-'+gi+'">';
+      html+=list.map(function(c){
+        var cls=c.level==="L1"?"l1":c.level==="L2"?"l2":c.level==="L3"?"l3":"x";
+        return '<div class="crow '+(c.ok?"":"blocked")+'"><div><input type="checkbox" data-id="'+c.id+'" '+(selected[c.id]?"checked":"")+' '+(c.ok?"":"disabled")+' aria-label="选择 '+c.tool+'"/></div><div><span class="level '+cls+'">'+c.level+'</span></div><div><b>'+c.tool+'</b><div class="path mono">'+c.path+'</div></div><div class="size num">'+c.gb+'</div><div class="consequence">'+(c.level==="L3"&&c.id==="c7"?'<span class="badge blocked">程序占用</span> ':'')+c.hint+'</div></div>';
+      }).join("");
+      html+='</div></div>';
+    });
+    if(!html)html='<div class="group"><div class="group-empty">没有匹配的候选项。<br><button class="btn" id="btn-reset-filter" style="margin-top:8px">清空筛选</button></div></div>';
+    $("#candidate-groups").innerHTML=html;
+    $$("[data-group]").forEach(function(h){h.addEventListener("click",function(e){
+      if(e.target.tagName==="INPUT")return;
+      var body=$("#group-body-"+h.dataset.group);body.classList.toggle("hidden");
+      h.querySelector(".caret").textContent=body.classList.contains("hidden")?"▸":"▾";
+      if(body.classList.contains("hidden"))toast("已折叠分组 · 组头仍显示预计释放与后果摘要");
+    })});
+    $$("#candidate-groups input[type=checkbox]").forEach(function(cb){cb.addEventListener("change",function(){
+      if(cb.checked)selected[cb.dataset.id]=true;else delete selected[cb.dataset.id];updateSelection();
+    })});
+    var reset=$("#btn-reset-filter");if(reset)reset.addEventListener("click",function(){$("#filter-text").value="";$("#filter-level").value="";renderCandidates()});
+    updateSelection();
+  }
+  function selectedItems(){return candidates.filter(function(c){return selected[c.id]})}
+  function updateSelection(){
+    var items=selectedItems(),sum=items.reduce(function(a,c){return a+c.size},0);
+    $("#sel-count").textContent="已选 "+items.length+" 项 · 预计释放 "+sum.toFixed(1)+" GB · 移动到隔离区不会立即释放空间";
+    $("#btn-clean").disabled=items.length===0;
+  }
+  ["#filter-text","#filter-level","#filter-sort"].forEach(function(s){$(s).addEventListener(s==="#filter-text"?"input":"change",renderCandidates)});
+  $("#btn-select-l1").addEventListener("click",function(){candidates.forEach(function(c){if(c.level==="L1")selected[c.id]=true});renderCandidates();toast("已全选 L1 · L2 默认不勾选")});
+  $("#btn-clear-sel").addEventListener("click",function(){selected={};renderCandidates()});
+  renderCandidates();
+
+  /* ---------- scan state machine with ring ---------- */
+  var scanTimer=null,scanPct=0,scanState="idle";
+  var phases=[[0,"探测缓存路径","询问工具自身的缓存位置，不跟随符号链接"],[18,"测量 pnpm store","82 万文件的内容寻址存储，按文件标识去重"],[46,"并行遍历哈希桶","深层切分到 00..ff 桶目录，全局句柄预算 12000"],[72,"扫描项目内可重建产物","只统计目录大小，不打开每个文件"],[92,"汇总双口径统计","逻辑占用与物理去重分别计算"],[100,"完成","生成候选与判定依据"]];
+  function phaseAt(p){var r=phases[0];phases.forEach(function(x){if(p>=x[0])r=x});return r}
+  function setScanUI(state){
+    scanState=state;var running=state==="running",cancelling=state==="cancelling";
+    $("#scan-progress").classList.toggle("hidden",state==="idle");
+    $("#scan-overlay").classList.toggle("hidden",state==="idle");
+    $("#btn-cancel-scan").classList.toggle("hidden",state==="idle");
+    $("#btn-scan-top").disabled=running||cancelling;
+    $("#btn-scan-top").textContent=running||cancelling?"扫描中…":"开始扫描";
+    $("#btn-cancel-scan").disabled=cancelling;
+    $("#btn-cancel-scan").textContent=cancelling?"正在取消…":"取消扫描";
+    $("#btn-cancel-overlay").disabled=cancelling;
+    $("#btn-cancel-overlay").textContent=cancelling?"正在取消…":"取消扫描";
+  }
+  function startScan(){
+    if(scanState!=="idle")return;
+    scanPct=0;setScanUI("running");
+    $("#scan-progress-bar").style.width="0%";$("#ring-progress").setAttribute("stroke-dashoffset","452");
+    $("#ring-pct").textContent="0%";
+    scanTimer=setInterval(function(){
+      scanPct=Math.min(100,scanPct+4);
+      var ph=phaseAt(scanPct);
+      $("#scan-progress-bar").style.width=scanPct+"%";
+      $("#scan-progress-label").textContent=ph[1]+" · "+scanPct+"%";
+      $("#ring-progress").setAttribute("stroke-dashoffset",String(Math.round(452*(1-scanPct/100))));
+      $("#ring-pct").textContent=scanPct+"%";
+      $("#scan-phase").textContent=ph[1];$("#scan-sub").textContent=ph[2]+" · 只读遍历，可随时取消。";
+      if(scanPct>=100){clearInterval(scanTimer);scanTimer=null;setScanUI("idle");toast("扫描完成 · 63 个候选项 · 预计释放 63.2 GB（彻底清除后）")}
+    },110);
+  }
+  function cancelScan(){
+    if(scanState!=="running")return;
+    setScanUI("cancelling");$("#scan-phase").textContent="正在取消…";
+    clearInterval(scanTimer);scanTimer=null;
+    setTimeout(function(){setScanUI("idle");toast("已取消扫描 · 保留上次结果")},600);
+  }
+  $("#btn-scan-top").addEventListener("click",startScan);
+  $("#btn-cancel-scan").addEventListener("click",cancelScan);
+  $("#btn-cancel-overlay").addEventListener("click",cancelScan);
+
+  /* ---------- confirm modal ---------- */
+  function openModal(id){$(id).classList.remove("hidden")}
+  function closeModal(id){$(id).classList.add("hidden")}
+  $$("[data-close]").forEach(function(el){el.addEventListener("click",function(){closeModal("#"+el.dataset.close)})});
+  document.addEventListener("keydown",function(e){if(e.key==="Escape"){closeModal("#modal");closeModal("#purge-modal")}});
+  $("#modal-confirm").addEventListener("change",function(){$("#btn-modal-exec").disabled=!this.checked});
+  $("#btn-clean").addEventListener("click",function(){
+    var items=selectedItems();if(!items.length)return;
+    var sum=items.reduce(function(a,c){return a+c.size},0);
+    $("#modal-stats").innerHTML="<span>已选 <b>"+items.length+" 项</b></span><span>预计释放 <b>"+sum.toFixed(1)+" GB</b>（彻底清除后）</span><span>隔离区 <b>空间不变</b></span>";
+    $("#modal-items").innerHTML=items.map(function(c){return '<div class="modal-item"><span class="level '+(c.level==="L1"?"l1":"l2")+'">'+c.level+'</span> '+c.tool+' · <span class="mono">'+c.path+'</span> · '+c.gb+'<span class="consequence">'+c.hint+'</span></div>'}).join("");
+    $("#modal-confirm").checked=false;$("#btn-modal-exec").disabled=true;openModal("#modal");
+  });
+  $("#btn-modal-exec").addEventListener("click",function(){
+    var items=selectedItems(),sum=items.reduce(function(a,c){return a+c.size},0);
+    closeModal("#modal");selected={};renderCandidates();addBatch(sum,items.length);
+    $("#health-badge").textContent="只读 · 未执行任何清理";
+    toast("已移动到隔离区 · 空间尚未释放 · 可整批撤销");goto("batches");
+  });
+
+  /* ---------- batches ---------- */
+  var batches=[{id:"#a3f1",size:4.2,count:7,status:"quarantined",days:87}];
+  function addBatch(size,count){batches.unshift({id:"#b"+Math.floor(Math.random()*9000+1000),size:size,count:count,status:"quarantined",days:90});renderBatches();renderQuarantine()}
+  function renderBatches(){
+    $("#batch-list").innerHTML=batches.map(function(b,i){
+      var isQ=b.status==="quarantined";
+      var status=isQ?'<span class="level l2">隔离中</span>':b.status==="purged"?'<span class="badge">已彻底清除</span>':'<span class="badge">已撤销</span>';
+      var meta=isQ?"占用隔离区 "+b.size.toFixed(1)+" GB · 空间尚未释放 · 保留期剩余 "+b.days+" 天":b.status==="purged"?"已真正释放 "+b.size.toFixed(1)+" GB · 不可恢复":"文件已放回原路径 · 未释放空间";
+      var actions=isQ?'<button class="btn" data-restore="'+i+'">整批撤销</button><button class="btn danger-outline" data-purge="'+i+'">彻底清除…</button>':'<button class="btn" disabled title="终态批次不可再操作">整批撤销</button><button class="btn" disabled title="终态批次不可再操作">彻底清除</button>';
+      return '<div class="batch"><div><div class="batch-title">批次 '+b.id+' · '+status+'</div><div class="batch-meta">'+b.count+' 项 · manifest + SHA-256 · '+meta+'</div></div><div class="batch-actions">'+actions+'</div></div>';
+    }).join("");
+    $$("[data-restore]").forEach(function(btn){btn.addEventListener("click",function(){var b=batches[+btn.dataset.restore];b.status="rolledback";renderBatches();renderQuarantine();toast("批次已整批撤销 · 文件放回原路径")})});
+    $$("[data-purge]").forEach(function(btn){btn.addEventListener("click",function(){
+      purgeIndex=+btn.dataset.purge;var b=batches[purgeIndex];
+      $("#purge-batch-id").textContent="批次 "+b.id+" · 隔离副本 "+b.size.toFixed(1)+" GB · 共 "+b.count+" 项";
+      $("#purge-input").value="";$("#btn-purge-exec").disabled=true;openModal("#purge-modal");$("#purge-input").focus();
+    })});
+  }
+  var purgeIndex=-1;
+  $("#purge-input").addEventListener("input",function(){$("#btn-purge-exec").disabled=this.value!=="PURGE"});
+  $("#btn-purge-exec").addEventListener("click",function(){
+    if(purgeIndex<0||$("#purge-input").value!=="PURGE")return;
+    var b=batches[purgeIndex];b.status="purged";closeModal("#purge-modal");renderBatches();renderQuarantine();
+    toast("已真正释放 "+b.size.toFixed(1)+" GB · 该批次不可恢复");
+  });
+  function renderQuarantine(){
+    var q=batches.filter(function(b){return b.status==="quarantined"}),sum=q.reduce(function(a,b){return a+b.size},0);
+    if(!q.length){$("#q-title").textContent="隔离区为空";$("#q-sub").textContent="当前没有待处理的批次";$("#flow-current").textContent="完成";$("#btn-quick-restore").disabled=true;return}
+    $("#q-title").textContent="批次 "+q[0].id+" · 隔离中 "+sum.toFixed(1)+" GB";
+    $("#q-sub").textContent="空间尚未释放 · 保留期剩余 "+q[0].days+" 天";
+    $("#flow-current").textContent="隔离";$("#btn-quick-restore").disabled=false;
+  }
+  $("#btn-quick-restore").addEventListener("click",function(){
+    var idx=-1;for(var i=0;i<batches.length;i++){if(batches[i].status==="quarantined"){idx=i;break}}
+    if(idx<0)return;batches[idx].status="rolledback";renderBatches();renderQuarantine();goto("batches");toast("批次已整批撤销 · 文件放回原路径");
+  });
+  renderBatches();renderQuarantine();
+
+  /* ---------- advisor ---------- */
+  $("#advisor").addEventListener("click",function(e){
+    if(e.target.tagName==="BUTTON")return;
+    var list=$("#advisor-list"),open=!list.classList.contains("hidden");
+    list.classList.toggle("hidden",open);
+    $("#advisor-caret").textContent=open?"展开 ▾":"收起 ▴";
+  });
+
+  /* ---------- misc ---------- */
+  $("#btn-projects").addEventListener("click",function(){toast("项目扫描为只读 · 已展示 4 个项目的画像")});
+  $("#btn-update").addEventListener("click",function(){toast("规则包已是最新 · v1.2.0 · Ed25519 验签通过")});
+  $("#btn-telemetry").addEventListener("click",function(){toast("本地遥测队列为空 · 遥测已关闭")});
+  $("#btn-save-excluded").addEventListener("click",function(){toast("排除目录已保存 · 白名单优先于所有规则")});
+
+  goto("overview");
+})();
+</script>
+</body>
+</html>

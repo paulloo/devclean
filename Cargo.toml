@@ -1,0 +1,68 @@
+[workspace]
+resolver = "2"
+members = [
+    "crates/core",
+    "crates/mcp",
+    "apps/cli",
+    "apps/desktop",
+]
+default-members = [
+    "crates/core",
+    "crates/mcp",
+    "apps/cli",
+    "apps/desktop",
+]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.85"
+license = "MIT"
+repository = "https://github.com/paulloo/devclean"
+
+[workspace.dependencies]
+# Internal crates
+devclean-core = { path = "crates/core" }
+devclean-mcp = { path = "crates/mcp" }
+
+# Serialization & errors
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+thiserror = "2"
+anyhow = "1"
+
+# Observability
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", features = ["json", "env-filter"] }
+
+# File system & concurrency
+walkdir = "2"
+rayon = "1"
+trash = "5"
+directories = "6"
+windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_Storage_FileSystem"] }
+
+# Security & identifiers
+ed25519-dalek = "2"
+chrono = { version = "0.4", features = ["serde"] }
+uuid = { version = "1", features = ["v4"] }
+sha2 = "0.10"
+hex = "0.4"
+
+# App front-ends
+clap = { version = "4", features = ["derive"] }
+tauri = { version = "2" }
+tauri-build = { version = "2" }
+
+[workspace.lints.rust]
+unsafe_op_in_unsafe_fn = "warn"
+unused_must_use = "deny"
+
+[workspace.lints.clippy]
+all = { level = "warn", priority = -1 }
+
+[profile.release]
+lto = "thin"
+codegen-units = 1
+strip = "symbols"
+opt-level = 3

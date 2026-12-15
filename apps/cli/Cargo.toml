@@ -1,0 +1,22 @@
+[package]
+name = "devclean-cli"
+description = "Command-line front-end for DevClean, used for automation and smoke tests"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+
+[[bin]]
+name = "devclean"
+path = "src/main.rs"
+
+[dependencies]
+devclean-core.workspace = true
+devclean-mcp.workspace = true
+clap.workspace = true
+serde_json.workspace = true
+anyhow.workspace = true
+tracing.workspace = true
+tracing-subscriber.workspace = true
+
+[lints]
+workspace = true

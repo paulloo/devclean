@@ -1,0 +1,15 @@
+[package]
+name = "devclean-mcp"
+description = "Read-only Model Context Protocol (MCP) server for DevClean diagnostics"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+devclean-core.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+anyhow.workspace = true
+
+[lints]
+workspace = true

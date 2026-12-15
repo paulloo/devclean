@@ -1,0 +1,9 @@
+/target
+**/*.rs.bk
+.env
+.env.local
+*.log
+apps/desktop/icons/*.png
+apps/desktop/gen/
+.DS_Store
+Thumbs.db
