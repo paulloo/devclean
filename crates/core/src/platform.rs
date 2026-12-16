@@ -6,7 +6,9 @@ use crate::error::Result;
 use std::fs;
 use std::path::{Path, PathBuf};
 
+#[cfg(windows)]
 const FILE_ATTRIBUTE_REPARSE_POINT: u32 = 0x0000_0400;
+#[cfg(windows)]
 const CREATE_NO_WINDOW: u32 = 0x0800_0000;
 
 /// Expand `%LOCALAPPDATA%`, `%APPDATA%`, `%USERPROFILE%`, `%CACHES%`,
