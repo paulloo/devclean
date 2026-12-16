@@ -10,9 +10,11 @@
 pub mod artifacts;
 pub mod clean;
 pub mod config;
+pub mod dedup;
 pub mod env_probe;
 pub mod error;
 pub mod history;
+pub mod license;
 pub mod logging;
 pub mod migrate;
 pub mod model;

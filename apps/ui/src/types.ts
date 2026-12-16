@@ -1,5 +1,46 @@
 export type TabId = 'hub' | 'migrate' | 'clean' | 'projects' | 'audit';
 
+export interface SentinelSettings {
+  tray_enabled: boolean;
+  sentinel_enabled: boolean;
+  threshold_gb: number;
+  interval_mins: number;
+}
+
+export interface SentinelAlert {
+  triggered: boolean;
+  drive: string;
+  free_bytes: number;
+  used_percent: number;
+  threshold_gb: number;
+  message: string;
+}
+
+export interface LicenseStatus {
+  tier: 'community' | 'pro' | 'team';
+  active: boolean;
+  holder: string | null;
+  max_devices: number;
+  expires_at: string | null;
+  note: string;
+}
+
+export interface DuplicateModelsReport {
+  groups: Array<{
+    fingerprint: string;
+    size_bytes: number;
+    wasted_bytes: number;
+    copies: Array<{
+      provider: string;
+      path: string;
+      file_name: string;
+      size_bytes: number;
+    }>;
+  }>;
+  total_wasted_bytes: number;
+  files_scanned: number;
+}
+
 export interface AppStatus {
   app_version: string;
   ruleset_version: string;
@@ -7,6 +48,8 @@ export interface AppStatus {
   include_artifacts: boolean;
   project_roots: string[];
   excluded_paths: string[];
+  sentinel?: SentinelSettings;
+  license?: LicenseStatus;
 }
 
 export interface DriveInfo {

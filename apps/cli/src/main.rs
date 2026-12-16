@@ -96,6 +96,24 @@ enum Commands {
     },
     /// Generate a privacy-safe, desensitized disk health share card (zero paths or PII)
     Report,
+    /// Pro Deep Governance: detect duplicate local AI model weights (GGUF/Safetensors)
+    Dedup {
+        #[arg(long)]
+        json: bool,
+    },
+    /// Offline Ed25519 Pro/Team license management
+    License {
+        #[command(subcommand)]
+        action: LicenseAction,
+    },
+}
+
+#[derive(Subcommand)]
+enum LicenseAction {
+    /// Show current license tier and status
+    Status,
+    /// Activate an offline Ed25519 signed Pro/Team license key
+    Activate { key: String },
 }
 
 #[derive(Subcommand)]
@@ -524,6 +542,40 @@ fn main() -> Result<()> {
             println!("==========================================");
             println!("  Powered by DevClean · SHA-256 校验 · 可回滚");
         }
+        Commands::Dedup { json } => {
+            let report = service.scan_duplicate_models();
+            if json {
+                println!("{}", serde_json::to_string_pretty(&report)?);
+            } else {
+                println!(
+                    "scanned {} files | {} duplicate groups | wasted {}",
+                    report.files_scanned,
+                    report.groups.len(),
+                    human(report.total_wasted_bytes)
+                );
+                for g in &report.groups {
+                    println!(
+                        "  [{}] each {} | wasted {} ({} copies)",
+                        g.fingerprint,
+                        human(g.size_bytes),
+                        human(g.wasted_bytes),
+                        g.copies.len()
+                    );
+                    for c in &g.copies {
+                        println!("    - [{}] {}", c.provider, c.path);
+                    }
+                }
+            }
+        }
+        Commands::License { action } => match action {
+            LicenseAction::Status => {
+                println!("{}", serde_json::to_string_pretty(&service.license_status())?);
+            }
+            LicenseAction::Activate { key } => {
+                let status = service.activate_license(&key)?;
+                println!("{}", serde_json::to_string_pretty(&status)?);
+            }
+        },
     }
     Ok(())
 }

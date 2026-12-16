@@ -916,6 +916,160 @@ pub fn migrate_asset(
     )
 }
 
+/// Pro Deep Governance: losslessly migrate ANY user-specified non-system
+/// directory (e.g. ComfyUI, WeChat Files, custom model folders) via NTFS
+/// Junction / POSIX symlink with full safety guards.
+pub fn migrate_custom_dir(
+    cfg: &Config,
+    source_dir: &Path,
+    target_drive: &str,
+    progress: Option<MigrateProgressFn>,
+) -> Result<MigrationManifest> {
+    if !source_dir.is_absolute() || !source_dir.is_dir() {
+        return Err(DevcleanError::Migration(
+            "自定义源路径必须是存在的绝对目录路径".into(),
+        ));
+    }
+    if is_forbidden_custom_source(source_dir) {
+        return Err(DevcleanError::UnsafeOperation(
+            "安全拦截：禁止对系统根目录、Windows/Program Files 或 L3 硬保护目录执行搬家".into(),
+        ));
+    }
+
+    let drive_letter = normalize_drive_letter(target_drive)?;
+    if let Some(src_drive) = drive_prefix(source_dir) {
+        if src_drive.eq_ignore_ascii_case(&drive_letter) {
+            return Err(DevcleanError::UnsafeOperation(format!(
+                "源目录已在 {drive_letter} 盘，请选择其他目标磁盘"
+            )));
+        }
+    }
+
+    let folder_name = source_dir
+        .file_name()
+        .and_then(|n| n.to_str())
+        .filter(|s| !s.trim().is_empty())
+        .unwrap_or("custom");
+    let sanitized: String = folder_name
+        .chars()
+        .map(|c| if c.is_ascii_alphanumeric() || c == '-' || c == '_' { c } else { '_' })
+        .collect();
+    let short_tag = &Uuid::new_v4().to_string()[..6];
+    let asset_id = format!("custom_{sanitized}_{short_tag}");
+
+    let target_root = if cfg!(windows) {
+        PathBuf::from(format!("{drive_letter}\\{MIGRATE_FOLDER_NAME}"))
+    } else {
+        PathBuf::from(&drive_letter).join(MIGRATE_FOLDER_NAME)
+    };
+    let target = target_root.join(&asset_id);
+
+    let drives = list_drives();
+    let target_drive_info = drives
+        .iter()
+        .find(|d| d.letter.eq_ignore_ascii_case(&drive_letter))
+        .ok_or_else(|| DevcleanError::Migration(format!("目标磁盘 {drive_letter} 不可用")))?;
+
+    let (size_bytes, file_count) = measure_dir(source_dir);
+    if size_bytes == 0 {
+        return Err(DevcleanError::Migration("所选目录为空，无需搬家".into()));
+    }
+    let required = size_bytes.saturating_add(DEFAULT_SPACE_BUFFER_BYTES);
+    if target_drive_info.free_bytes < required {
+        return Err(DevcleanError::UnsafeOperation(format!(
+            "目标磁盘 {drive_letter} 剩余空间不足（需要至少 {:.1} GB）",
+            required as f64 / 1024.0 / 1024.0 / 1024.0
+        )));
+    }
+
+    execute_transactional_migration(
+        cfg,
+        &asset_id,
+        &format!("自定义目录 · {folder_name}"),
+        source_dir,
+        &target,
+        size_bytes,
+        file_count,
+        progress,
+    )
+}
+
+/// Detect any migration manifest left in `InProgress` state after a crash or
+/// power loss so the user can trigger 1-click self-healing recovery.
+pub fn detect_interrupted_migrations(cfg: &Config) -> Vec<MigrationManifest> {
+    load_manifests(cfg)
+        .into_iter()
+        .filter(|m| m.state == "InProgress")
+        .collect()
+}
+
+/// Self-heal an interrupted migration: if the original path was moved to
+/// staging before crash, restore staging back to `source_path`, remove any
+/// partial target copy, and mark the manifest `Recovered`.
+pub fn recover_interrupted_migration(
+    cfg: &Config,
+    migration_id: &str,
+) -> Result<MigrationManifest> {
+    let mut manifest = load_manifest_by_id(cfg, migration_id)?;
+    if manifest.state != "InProgress" {
+        return Err(DevcleanError::Migration(format!(
+            "该清单状态为 {}，无需异常修复",
+            manifest.state
+        )));
+    }
+    let source = PathBuf::from(&manifest.source_path);
+    let target = PathBuf::from(&manifest.target_path);
+    let short_id = &manifest.id[..8.min(manifest.id.len())];
+    let staging = staging_path(&source, "devclean-staging", short_id)?;
+
+    // If source is a broken junction, remove only the link first.
+    if let Ok(meta) = fs::symlink_metadata(&source) {
+        if platform::is_reparse_point(&meta) {
+            let _ = remove_directory_junction(&source);
+        }
+    }
+    // Restore original staging directory if present and source does not exist.
+    if staging.is_dir() && !source.exists() {
+        fs::rename(&staging, &source)?;
+    }
+    // Clean up incomplete target copy only if source is confirmed intact.
+    if source.is_dir() && target.exists() {
+        let _ = fs::remove_dir_all(&target);
+    }
+
+    manifest.state = "Recovered".into();
+    manifest.sha256 = compute_manifest_hash(&manifest);
+    save_manifest(cfg, &manifest)?;
+    Ok(manifest)
+}
+
+fn is_forbidden_custom_source(path: &Path) -> bool {
+    let norm = path.to_string_lossy().replace('/', "\\").to_ascii_lowercase();
+    let trimmed = norm.trim_end_matches('\\');
+    if trimmed.len() <= 2 || trimmed == "" || trimmed == "/" {
+        return true;
+    }
+    const FORBIDDEN_EXACT: [&str; 10] = [
+        "c:\\windows",
+        "c:\\program files",
+        "c:\\program files (x86)",
+        "c:\\programdata",
+        "c:\\users",
+        "\\system",
+        "\\usr",
+        "\\etc",
+        "\\bin",
+        "\\var",
+    ];
+    if FORBIDDEN_EXACT.iter().any(|f| trimmed == *f) {
+        return true;
+    }
+    path.components().any(|c| {
+        let s = c.as_os_str().to_string_lossy();
+        crate::rules::is_protected_component(&s)
+    })
+}
+
 /// Core transactional migration engine, separated from drive discovery so it
 /// can be thoroughly unit-tested in isolated temporary directories.
 #[allow(clippy::too_many_arguments)]
@@ -1612,6 +1766,50 @@ devfs                  200       200         0   100%   /dev
         assert!(!drives[1].is_system);
         assert_eq!(drives[1].letter, "/Volumes/Dev SSD");
         assert!(drives[1].free_bytes > 1_000_000_000_000);
+    }
+
+    #[test]
+    fn forbidden_custom_sources_are_blocked() {
+        assert!(is_forbidden_custom_source(Path::new(r"C:\")));
+        assert!(is_forbidden_custom_source(Path::new(r"C:\Windows")));
+        assert!(is_forbidden_custom_source(Path::new(r"C:\repos\app\.git")));
+        assert!(!is_forbidden_custom_source(Path::new(r"C:\Users\dev\ComfyUI\models")));
+    }
+
+    #[test]
+    fn recovers_interrupted_in_progress_migration_from_staging() {
+        let tmp = tempdir().unwrap();
+        let cfg = test_config(tmp.path());
+        let src = tmp.path().join("my_models");
+        let dst = tmp.path().join("dst_partial");
+        let mid = "11111111-2222-3333-4444-555555555555";
+        let staging = staging_path(&src, "devclean-staging", &mid[..8]).unwrap();
+
+        fs::create_dir_all(&staging).unwrap();
+        fs::write(staging.join("model.gguf"), b"precious-weights").unwrap();
+        fs::create_dir_all(&dst).unwrap();
+        fs::write(dst.join("partial.bin"), b"half").unwrap();
+
+        let mut manifest = MigrationManifest {
+            id: mid.into(),
+            asset_id: "custom_my_models".into(),
+            asset_name: "Custom Models".into(),
+            source_path: src.to_string_lossy().into_owned(),
+            target_path: dst.to_string_lossy().into_owned(),
+            bytes_migrated: 16,
+            files_migrated: 1,
+            created_at: Utc::now().to_rfc3339(),
+            state: "InProgress".into(),
+            sha256: String::new(),
+        };
+        manifest.sha256 = compute_manifest_hash(&manifest);
+        save_manifest(&cfg, &manifest).unwrap();
+
+        assert_eq!(detect_interrupted_migrations(&cfg).len(), 1);
+        let recovered = recover_interrupted_migration(&cfg, mid).unwrap();
+        assert_eq!(recovered.state, "Recovered");
+        assert_eq!(fs::read(src.join("model.gguf")).unwrap(), b"precious-weights");
+        assert!(!dst.exists());
     }
 
     #[test]

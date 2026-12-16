@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type {
   AppStatus,
   CleanBatch,
+  DuplicateModelsReport,
   EnvironmentReport,
   HistoryTrend,
   MigrationAsset,
@@ -10,6 +11,7 @@ import type {
   MigrationProgress,
   ProjectScanResult,
   ScanReport,
+  SentinelAlert,
   TabId,
 } from './types';
 import { human, humanSplit } from './lib/format';
@@ -53,6 +55,10 @@ export const App: React.FC = () => {
   const [envReport, setEnvReport] = useState<EnvironmentReport | null>(null);
   const [projectResult, setProjectResult] = useState<ProjectScanResult | null>(null);
   const [projectFilter, setProjectFilter] = useState<'all' | 'worktree' | 'dormant'>('all');
+  const [customDir, setCustomDir] = useState('');
+  const [interrupted, setInterrupted] = useState<MigrationManifest[]>([]);
+  const [dedupReport, setDedupReport] = useState<DuplicateModelsReport | null>(null);
+  const [dedupLoading, setDedupLoading] = useState(false);
 
   const [scanning, setScanning] = useState(false);
   const [migrating, setMigrating] = useState(false);
@@ -65,6 +71,7 @@ export const App: React.FC = () => {
   });
   const [railPct, setRailPct] = useState<number | null | false>(false);
   const [globalError, setGlobalError] = useState<string | null>(null);
+  const [sentinelAlert, setSentinelAlert] = useState<SentinelAlert | null>(null);
   const [toastMsg, setToastMsg] = useState<{ text: string; isError: boolean } | null>(null);
   const toastTimer = useRef<number | null>(null);
 
@@ -103,12 +110,14 @@ export const App: React.FC = () => {
 
   const refreshAudit = useCallback(async () => {
     try {
-      const [m, b] = await Promise.all([
+      const [m, b, intr] = await Promise.all([
         ipcCall<MigrationManifest[]>('migration_manifests'),
         ipcCall<CleanBatch[]>('batches'),
+        ipcCall<MigrationManifest[]>('interrupted_migrations'),
       ]);
       setManifests(m ?? []);
       setBatches(b ?? []);
+      setInterrupted(intr ?? []);
     } catch {
       // Quiet on startup
     }
@@ -356,6 +365,16 @@ export const App: React.FC = () => {
           setRailPct(false);
           setStatusPill({ text: '工程扫描出错', tone: 'crimson' });
           showErr(err);
+        }),
+      );
+      unlisteners.push(
+        await ipcListen<SentinelAlert>('sentinel://alert', (alert) => {
+          if (alert?.triggered) {
+            setSentinelAlert(alert);
+          } else {
+            setSentinelAlert(null);
+            if (alert?.message) showToast(alert.message);
+          }
         }),
       );
     })();
@@ -623,6 +642,28 @@ export const App: React.FC = () => {
                 </div>
               )}
 
+              {sentinelAlert && (
+                <div className="banner error" role="status">
+                  <span>哨兵预警：{sentinelAlert.message}</span>
+                  <div style={{ display: 'flex', gap: 8 }}>
+                    <button
+                      className="btn sm primary"
+                      type="button"
+                      onClick={() => handleSelectTab('migrate')}
+                    >
+                      去无损搬家
+                    </button>
+                    <button
+                      className="btn sm ghost"
+                      type="button"
+                      onClick={() => setSentinelAlert(null)}
+                    >
+                      忽略
+                    </button>
+                  </div>
+                </div>
+              )}
+
               {migrating && migrateProgress && (
                 <div className="banner emerald" aria-live="polite">
                   <div style={{ display: 'flex', flexDirection: 'column', gap: 4, minWidth: 0, flex: 1 }}>
@@ -639,6 +680,29 @@ export const App: React.FC = () => {
                       ? `${Math.round((migrateProgress.bytes_done / migrateProgress.bytes_total) * 100)}%`
                       : '进行中'}
                   </span>
+                </div>
+              )}
+
+              {interrupted.length > 0 && (
+                <div className="banner amber">
+                  <span>
+                    检测到 {interrupted.length} 条上次异常中断的无损搬家任务（{interrupted[0].asset_name}），可一键安全自愈恢复原目录。
+                  </span>
+                  <button
+                    className="btn sm primary"
+                    type="button"
+                    onClick={async () => {
+                      try {
+                        await ipcCall('recover_migration', { migrationId: interrupted[0].id });
+                        showToast('中断任务已安全自愈，原目录已恢复');
+                        await Promise.all([refreshAudit(), refreshMigration()]);
+                      } catch (err) {
+                        showErr(err);
+                      }
+                    }}
+                  >
+                    一键自愈恢复
+                  </button>
                 </div>
               )}
 
@@ -914,6 +978,134 @@ export const App: React.FC = () => {
                             onRollback={handleRollbackMigration}
                             onCopyEnv={(cmd) => handleCopyText(cmd, '环境变量命令已复制')}
                           />
+                        ))
+                      )}
+                    </div>
+                  </div>
+
+                  {/* Pro Deep Governance: Custom Directory Lossless Migration */}
+                  <div className="panel">
+                    <div className="panel-head">
+                      <div>
+                        <span className="panel-title">自定义目录无损搬家</span>
+                        <span className="tag emerald" style={{ marginLeft: 8 }}>PRO</span>
+                      </div>
+                      <span className="panel-meta">支持 ComfyUI / 微信 / 自定义模型目录 · 自动拦截系统盘根与 L3 目录</span>
+                    </div>
+                    <div style={{ display: 'flex', gap: 10 }}>
+                      <input
+                        className="input"
+                        type="text"
+                        style={{ flex: 1 }}
+                        value={customDir}
+                        onChange={(e) => setCustomDir(e.target.value)}
+                        placeholder="输入要无损迁出的绝对目录路径（如 C:\Users\you\ComfyUI\models）"
+                      />
+                      <button
+                        className="btn primary"
+                        type="button"
+                        disabled={!customDir.trim() || !targetDrive || migrating}
+                        onClick={() => {
+                          const src = customDir.trim();
+                          setConfirmModal({
+                            title: '确认自定义目录无损搬家',
+                            body: (
+                              <div>
+                                将把 <span className="mono" style={{ color: 'var(--ink)' }}>{src}</span> 无损迁至{' '}
+                                <span className="mono" style={{ color: 'var(--emerald-bright)' }}>{targetDrive}</span>{' '}
+                                并在原路径建立目录联接（带 SHA-256 清单与一键回迁）。
+                              </div>
+                            ),
+                            confirmText: '开始搬家',
+                            onConfirm: async () => {
+                              setConfirmModal(null);
+                              setMigrating(true);
+                              setMigrateTitle(`自定义目录无损搬家 · ${src}`);
+                              setRailPct(5);
+                              try {
+                                await ipcCall('migrate_custom_dir', { sourcePath: src, targetDrive });
+                                setCustomDir('');
+                              } catch (err) {
+                                setMigrating(false);
+                                setRailPct(false);
+                                showErr(err);
+                              }
+                            },
+                          });
+                        }}
+                      >
+                        无损迁出
+                      </button>
+                    </div>
+                  </div>
+
+                  {/* Pro Deep Governance: Duplicate AI Model Weights Detector */}
+                  <div className="panel">
+                    <div className="panel-head">
+                      <div>
+                        <span className="panel-title">同模型多份重复权重侦测（GGUF / Safetensors）</span>
+                        <span className="tag emerald" style={{ marginLeft: 8 }}>PRO</span>
+                      </div>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                        {dedupReport && (
+                          <span className="panel-meta">
+                            已扫 {dedupReport.files_scanned} 文件 · 重复浪费 {human(dedupReport.total_wasted_bytes)}
+                          </span>
+                        )}
+                        <button
+                          className="btn sm"
+                          type="button"
+                          disabled={dedupLoading}
+                          onClick={async () => {
+                            setDedupLoading(true);
+                            try {
+                              const rep = await ipcCall<DuplicateModelsReport>('scan_duplicate_models');
+                              setDedupReport(rep);
+                              showToast(
+                                rep.groups.length
+                                  ? `发现 ${rep.groups.length} 组重复大模型权重，可省 ${human(rep.total_wasted_bytes)}`
+                                  : '未发现重复下载的大模型权重',
+                              );
+                            } catch (err) {
+                              showErr(err);
+                            } finally {
+                              setDedupLoading(false);
+                            }
+                          }}
+                        >
+                          {dedupLoading ? '指纹比对中…' : '扫描重复大模型'}
+                        </button>
+                      </div>
+                    </div>
+                    <div className="row-list">
+                      {!dedupReport ? (
+                        <div className="empty-box">
+                          一键跨 Ollama / LM Studio / HuggingFace / ModelScope 比对 64MB+ 权重文件头尾 SHA-256 指纹（只读扫描，绝不误删）。
+                        </div>
+                      ) : dedupReport.groups.length === 0 ? (
+                        <div className="empty-box">干干净净：未在本地 AI 模型仓库中发现重复存储的权重文件。</div>
+                      ) : (
+                        dedupReport.groups.map((g) => (
+                          <div className="pipe-row" key={g.fingerprint} style={{ gridTemplateColumns: '1fr 1.6fr 120px' }}>
+                            <div>
+                              <div className="pipe-title mono">
+                                <span>FP:{g.fingerprint.slice(0, 10)}</span>
+                                <span className="tag amber">{g.copies.length} 份重复</span>
+                              </div>
+                              <div className="pipe-desc">单份 {human(g.size_bytes)}</div>
+                            </div>
+                            <div className="pipe-flow">
+                              {g.copies.map((c) => (
+                                <div className="pipe-path" key={c.path} title={c.path}>
+                                  [{c.provider}] {c.path}
+                                </div>
+                              ))}
+                            </div>
+                            <div className="pipe-size" style={{ color: 'var(--amber-bright)' }}>
+                              -{human(g.wasted_bytes)}
+                              <small>可省空间</small>
+                            </div>
+                          </div>
                         ))
                       )}
                     </div>

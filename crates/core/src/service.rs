@@ -20,12 +20,61 @@ use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 
+fn default_true() -> bool {
+    true
+}
+fn default_sentinel_threshold_gb() -> u64 {
+    20
+}
+fn default_sentinel_interval_mins() -> u64 {
+    60
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct SentinelSettings {
+    #[serde(default = "default_true")]
+    pub tray_enabled: bool,
+    #[serde(default = "default_true")]
+    pub sentinel_enabled: bool,
+    #[serde(default = "default_sentinel_threshold_gb")]
+    pub threshold_gb: u64,
+    #[serde(default = "default_sentinel_interval_mins")]
+    pub interval_mins: u64,
+}
+
+impl Default for SentinelSettings {
+    fn default() -> Self {
+        Self {
+            tray_enabled: true,
+            sentinel_enabled: true,
+            threshold_gb: default_sentinel_threshold_gb(),
+            interval_mins: default_sentinel_interval_mins(),
+        }
+    }
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct SentinelAlert {
+    pub triggered: bool,
+    pub drive: String,
+    pub free_bytes: u64,
+    pub used_percent: f64,
+    pub threshold_gb: u64,
+    pub message: String,
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 struct UserPrefs {
+    #[serde(default = "default_true")]
     include_artifacts: bool,
+    #[serde(default)]
     project_roots: Option<Vec<PathBuf>>,
+    #[serde(default)]
     excluded: Vec<PathBuf>,
+    #[serde(default)]
     retained: Vec<PathBuf>,
+    #[serde(default)]
+    sentinel: SentinelSettings,
 }
 
 impl Default for UserPrefs {
@@ -35,6 +84,7 @@ impl Default for UserPrefs {
             project_roots: None,
             excluded: Vec::new(),
             retained: Vec::new(),
+            sentinel: SentinelSettings::default(),
         }
     }
 }
@@ -81,6 +131,7 @@ pub struct AppService {
     /// cache scan running at the same time (and vice versa).
     projects_cancel: Arc<AtomicBool>,
     migration_running: Arc<AtomicBool>,
+    sentinel: Mutex<SentinelSettings>,
     pub project_threshold_days: i64,
 }
 
@@ -113,6 +164,7 @@ impl AppService {
             projects_running: Arc::new(AtomicBool::new(false)),
             projects_cancel: Arc::new(AtomicBool::new(false)),
             migration_running: Arc::new(AtomicBool::new(false)),
+            sentinel: Mutex::new(prefs.sentinel),
             project_threshold_days: 180,
         })
     }
@@ -168,8 +220,32 @@ impl AppService {
                 .lock()
                 .unwrap_or_else(|e| e.into_inner())
                 .clone(),
+            sentinel: self.sentinel_settings(),
         };
         save_user_prefs(&self.cfg, &prefs);
+    }
+
+    pub fn sentinel_settings(&self) -> SentinelSettings {
+        self.sentinel
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .clone()
+    }
+
+    pub fn set_sentinel_settings(&self, mut settings: SentinelSettings) {
+        settings.threshold_gb = settings.threshold_gb.clamp(5, 200);
+        settings.interval_mins = settings.interval_mins.clamp(5, 1440);
+        *self.sentinel.lock().unwrap_or_else(|e| e.into_inner()) = settings;
+        self.persist_prefs();
+    }
+
+    /// Read-only low-disk check for the background tray sentinel. Never deletes
+    /// or mutates any files.
+    pub fn check_disk_sentinel(&self) -> Option<SentinelAlert> {
+        let settings = self.sentinel_settings();
+        let drives = crate::migrate::list_drives();
+        let sys = drives.iter().find(|d| d.is_system).or_else(|| drives.first())?;
+        Some(evaluate_sentinel_alert(sys, settings.threshold_gb))
     }
 
     pub fn scan(&self) -> Result<ScanReport> {
@@ -283,6 +359,41 @@ impl AppService {
             json!({ "asset_id": manifest.asset_id }),
         );
         Ok(manifest)
+    }
+
+    pub fn migrate_custom_dir(
+        &self,
+        source_dir: &Path,
+        target_drive: &str,
+        progress: Option<crate::migrate::MigrateProgressFn>,
+    ) -> Result<crate::migrate::MigrationManifest> {
+        let manifest =
+            crate::migrate::migrate_custom_dir(&self.cfg, source_dir, target_drive, progress)?;
+        self.record(
+            "migration_custom_complete",
+            json!({ "bytes": manifest.bytes_migrated }),
+        );
+        Ok(manifest)
+    }
+
+    pub fn interrupted_migrations(&self) -> Vec<crate::migrate::MigrationManifest> {
+        crate::migrate::detect_interrupted_migrations(&self.cfg)
+    }
+
+    pub fn recover_migration(&self, migration_id: &str) -> Result<crate::migrate::MigrationManifest> {
+        crate::migrate::recover_interrupted_migration(&self.cfg, migration_id)
+    }
+
+    pub fn scan_duplicate_models(&self) -> crate::dedup::DuplicateModelsReport {
+        crate::dedup::scan_default_model_duplicates()
+    }
+
+    pub fn license_status(&self) -> crate::license::LicenseStatus {
+        crate::license::load_license_status(&self.cfg)
+    }
+
+    pub fn activate_license(&self, key: &str) -> Result<crate::license::LicenseStatus> {
+        crate::license::activate_license_key(&self.cfg, key)
     }
 
     pub fn last_report(&self) -> Result<ScanReport> {
@@ -525,6 +636,8 @@ impl AppService {
                 .iter().map(|p| p.to_string_lossy().to_string()).collect::<Vec<_>>(),
             "excluded_paths": self.excluded_snapshot()
                 .iter().map(|p| p.to_string_lossy().to_string()).collect::<Vec<_>>(),
+            "sentinel": self.sentinel_settings(),
+            "license": self.license_status(),
             "project_count": self.last_projects.lock().unwrap_or_else(|e| e.into_inner())
                 .as_ref().map(|r| r.projects.len()).unwrap_or(0),
             "quarantine_retention_days": self.cfg.quarantine_retention_days,
@@ -543,6 +656,35 @@ impl AppService {
         if let Err(e) = queue.record(event, props) {
             logging::log_error("telemetry_record", &e);
         }
+    }
+}
+
+/// Pure evaluation helper so threshold logic is cleanly unit-testable.
+pub fn evaluate_sentinel_alert(
+    sys: &crate::migrate::DriveInfo,
+    threshold_gb: u64,
+) -> SentinelAlert {
+    let threshold_bytes = threshold_gb.saturating_mul(1024 * 1024 * 1024);
+    let free_gb = sys.free_bytes as f64 / (1024.0 * 1024.0 * 1024.0);
+    let triggered = sys.free_bytes < threshold_bytes || sys.used_percent >= 90.0;
+    let message = if triggered {
+        format!(
+            "系统盘 {} 仅剩 {:.1} GB（已用 {:.1}%），低于 {} GB 警戒线，建议无损搬家或清理缓存",
+            sys.letter, free_gb, sys.used_percent, threshold_gb
+        )
+    } else {
+        format!(
+            "系统盘 {} 状态正常（可用 {:.1} GB，已用 {:.1}%）",
+            sys.letter, free_gb, sys.used_percent
+        )
+    };
+    SentinelAlert {
+        triggered,
+        drive: sys.letter.clone(),
+        free_bytes: sys.free_bytes,
+        used_percent: sys.used_percent,
+        threshold_gb,
+        message,
     }
 }
 
@@ -625,5 +767,29 @@ mod tests {
     #[test]
     fn empty_whitelist_opens_nothing() {
         assert!(!is_known_project_path(r"C:\repos\app", &[]));
+    }
+
+    #[test]
+    fn sentinel_triggers_below_threshold_or_above_90_percent() {
+        let low = crate::migrate::DriveInfo {
+            letter: "C:".into(),
+            root: "C:\\".into(),
+            total_bytes: 500 * 1024 * 1024 * 1024,
+            free_bytes: 12 * 1024 * 1024 * 1024,
+            used_bytes: 488 * 1024 * 1024 * 1024,
+            used_percent: 97.6,
+            is_system: true,
+        };
+        let alert = evaluate_sentinel_alert(&low, 20);
+        assert!(alert.triggered);
+        assert!(alert.message.contains("警戒线"));
+
+        let healthy = crate::migrate::DriveInfo {
+            free_bytes: 180 * 1024 * 1024 * 1024,
+            used_bytes: 320 * 1024 * 1024 * 1024,
+            used_percent: 64.0,
+            ..low
+        };
+        assert!(!evaluate_sentinel_alert(&healthy, 20).triggered);
     }
 }

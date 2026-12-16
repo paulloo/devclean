@@ -1,3 +1,7 @@
+<p align="left">
+  <img src="design/logo.svg" alt="DevClean Logo" width="64" height="64" />
+</p>
+
 # DevClean
 
 **AI 时代开发者的安全磁盘治理驾驶舱（Safe Disk Governance for AI-Native Developers）**

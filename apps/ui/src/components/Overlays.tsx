@@ -73,6 +73,10 @@ export const SettingsDrawer: React.FC<{
   const [status, setStatus] = useState<AppStatus | null>(null);
   const [pkg, setPkg] = useState<RulePackage | null>(null);
   const [includeArtifacts, setIncludeArtifacts] = useState(true);
+  const [trayEnabled, setTrayEnabled] = useState(true);
+  const [sentinelEnabled, setSentinelEnabled] = useState(true);
+  const [thresholdGb, setThresholdGb] = useState(20);
+  const [licenseKey, setLicenseKey] = useState('');
   const [rootsText, setRootsText] = useState('');
   const [excludedText, setExcludedText] = useState('');
 
@@ -83,11 +87,28 @@ export const SettingsDrawer: React.FC<{
         setStatus(st);
         setPkg(r);
         setIncludeArtifacts(Boolean(st.include_artifacts));
+        if (st.sentinel) {
+          setTrayEnabled(st.sentinel.tray_enabled);
+          setSentinelEnabled(st.sentinel.sentinel_enabled);
+          setThresholdGb(st.sentinel.threshold_gb);
+        }
         setRootsText((st.project_roots ?? []).join('\n'));
         setExcludedText((st.excluded_paths ?? []).join('\n'));
       })
       .catch(() => {});
   }, [open]);
+
+  const saveSentinel = async (nextTray: boolean, nextSentinel: boolean, nextGb: number) => {
+    setTrayEnabled(nextTray);
+    setSentinelEnabled(nextSentinel);
+    setThresholdGb(nextGb);
+    await ipcCall('set_sentinel_settings', {
+      trayEnabled: nextTray,
+      sentinelEnabled: nextSentinel,
+      thresholdGb: nextGb,
+    });
+    onToast('托盘与低空间哨兵配置已保存');
+  };
 
   if (!open) return null;
   const rules = pkg?.rules ?? [];
@@ -141,6 +162,52 @@ export const SettingsDrawer: React.FC<{
             />
           </div>
 
+          <div className="toggle-row">
+            <div>
+              <div style={{ fontSize: 13, fontWeight: 500, color: 'var(--ink)' }}>
+                关闭窗口时驻留系统托盘
+              </div>
+              <div style={{ fontSize: 11.5, color: 'var(--ash)' }}>
+                点击窗口关闭按钮时隐藏至托盘，可从托盘右键完全退出
+              </div>
+            </div>
+            <input
+              className="clean-check"
+              type="checkbox"
+              checked={trayEnabled}
+              onChange={(e) => saveSentinel(e.target.checked, sentinelEnabled, thresholdGb)}
+            />
+          </div>
+
+          <div className="toggle-row">
+            <div>
+              <div style={{ fontSize: 13, fontWeight: 500, color: 'var(--ink)' }}>
+                低空间只读哨兵预警
+              </div>
+              <div style={{ fontSize: 11.5, color: 'var(--ash)' }}>
+                定时只读检测系统盘余量，绝不静默删文件
+              </div>
+            </div>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+              <select
+                className="select"
+                value={thresholdGb}
+                disabled={!sentinelEnabled}
+                onChange={(e) => saveSentinel(trayEnabled, sentinelEnabled, Number(e.target.value))}
+              >
+                {[10, 15, 20, 30, 50, 80].map((gb) => (
+                  <option key={gb} value={gb}>&lt; {gb} GB</option>
+                ))}
+              </select>
+              <input
+                className="clean-check"
+                type="checkbox"
+                checked={sentinelEnabled}
+                onChange={(e) => saveSentinel(trayEnabled, e.target.checked, thresholdGb)}
+              />
+            </div>
+          </div>
+
           <div className="field-group">
             <div className="field-label">
               <span>工程扫描根目录（每行一个路径）</span>
@@ -185,6 +252,48 @@ export const SettingsDrawer: React.FC<{
               onChange={(e) => setExcludedText(e.target.value)}
               placeholder="留空表示无额外排除路径"
             />
+          </div>
+
+          <div className="field-group">
+            <div className="field-label">
+              <span>Pro / Team 离线授权（Ed25519 · 零联网验证）</span>
+              <span className={`tag ${status?.license?.active ? 'emerald' : ''}`}>
+                {(status?.license?.tier ?? 'community').toUpperCase()}
+              </span>
+            </div>
+            <div className="panel-meta">
+              {status?.license?.note ?? '开源社区版 · 核心安全引擎永久免费'}
+            </div>
+            <div style={{ display: 'flex', gap: 8 }}>
+              <input
+                className="input"
+                type="text"
+                style={{ flex: 1 }}
+                value={licenseKey}
+                onChange={(e) => setLicenseKey(e.target.value)}
+                placeholder="输入 DEVCLEAN-... 离线授权码"
+              />
+              <button
+                className="btn sm primary"
+                type="button"
+                disabled={!licenseKey.trim()}
+                onClick={async () => {
+                  try {
+                    const next = await ipcCall<AppStatus['license']>('activate_license', {
+                      key: licenseKey.trim(),
+                    });
+                    setStatus((prev) => (prev ? { ...prev, license: next } : prev));
+                    setLicenseKey('');
+                    onToast(next?.note ?? '授权已激活');
+                  } catch (err) {
+                    const msg = (err as { message?: string })?.message ?? '授权码校验失败';
+                    onToast(msg, true);
+                  }
+                }}
+              >
+                激活
+              </button>
+            </div>
           </div>
 
           <div className="field-group">

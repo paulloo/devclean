@@ -3,6 +3,18 @@
 mod commands;
 
 use devclean_core::service::AppService;
+use std::time::Duration;
+use tauri::menu::{Menu, MenuItem};
+use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
+use tauri::{Emitter, Manager, WindowEvent};
+
+fn show_main_window(app: &tauri::AppHandle) {
+    if let Some(window) = app.get_webview_window("main") {
+        let _ = window.unminimize();
+        let _ = window.show();
+        let _ = window.set_focus();
+    }
+}
 
 fn main() {
     let service = match AppService::boot() {
@@ -15,6 +27,87 @@ fn main() {
 
     tauri::Builder::default()
         .manage(service)
+        .setup(|app| {
+            // System Tray with quick read-only check & restore window actions
+            let show_item = MenuItem::with_id(app, "show", "打开 DevClean 驾驶舱", true, None::<&str>)?;
+            let check_item = MenuItem::with_id(app, "check", "立即巡检磁盘水位 (只读)", true, None::<&str>)?;
+            let quit_item = MenuItem::with_id(app, "quit", "退出 DevClean", true, None::<&str>)?;
+            let menu = Menu::with_items(app, &[&show_item, &check_item, &quit_item])?;
+
+            let mut tray_builder = TrayIconBuilder::with_id("devclean-tray")
+                .menu(&menu)
+                .tooltip("DevClean · 开发者磁盘治理哨兵")
+                .show_menu_on_left_click(false)
+                .on_menu_event(|app, event| match event.id().as_ref() {
+                    "show" => show_main_window(app),
+                    "check" => {
+                        let svc = app.state::<AppService>();
+                        if let Some(alert) = svc.check_disk_sentinel() {
+                            if let Some(tray) = app.tray_by_id("devclean-tray") {
+                                let _ = tray.set_tooltip(Some(&alert.message));
+                            }
+                            let _ = app.emit("sentinel://alert", &alert);
+                            if alert.triggered {
+                                show_main_window(app);
+                            }
+                        }
+                    }
+                    "quit" => app.exit(0),
+                    _ => {}
+                })
+                .on_tray_icon_event(|tray, event| {
+                    if let TrayIconEvent::Click {
+                        button: MouseButton::Left,
+                        button_state: MouseButtonState::Up,
+                        ..
+                    } = event
+                    {
+                        show_main_window(tray.app_handle());
+                    }
+                });
+
+            if let Some(icon) = app.default_window_icon() {
+                tray_builder = tray_builder.icon(icon.clone());
+            }
+            let _tray = tray_builder.build(app)?;
+
+            // Lightweight background read-only low-disk sentinel loop
+            let handle = app.handle().clone();
+            std::thread::spawn(move || {
+                // Initial gentle check shortly after startup
+                std::thread::sleep(Duration::from_secs(4));
+                loop {
+                    let (enabled, interval_mins) = {
+                        let svc = handle.state::<AppService>();
+                        let cfg = svc.sentinel_settings();
+                        (cfg.sentinel_enabled, cfg.interval_mins)
+                    };
+                    if enabled {
+                        let svc = handle.state::<AppService>();
+                        if let Some(alert) = svc.check_disk_sentinel() {
+                            if let Some(tray) = handle.tray_by_id("devclean-tray") {
+                                let _ = tray.set_tooltip(Some(&alert.message));
+                            }
+                            if alert.triggered {
+                                let _ = handle.emit("sentinel://alert", &alert);
+                            }
+                        }
+                    }
+                    std::thread::sleep(Duration::from_secs(interval_mins.max(5) * 60));
+                }
+            });
+
+            Ok(())
+        })
+        .on_window_event(|window, event| {
+            if let WindowEvent::CloseRequested { api, .. } = event {
+                let svc = window.app_handle().state::<AppService>();
+                if svc.sentinel_settings().tray_enabled {
+                    api.prevent_close();
+                    let _ = window.hide();
+                }
+            }
+        })
         .invoke_handler(tauri::generate_handler![
             commands::status,
             commands::scan,
@@ -46,6 +139,14 @@ fn main() {
             commands::migration_manifests,
             commands::migrate_asset,
             commands::rollback_migration,
+            commands::set_sentinel_settings,
+            commands::check_sentinel,
+            commands::scan_duplicate_models,
+            commands::interrupted_migrations,
+            commands::recover_migration,
+            commands::migrate_custom_dir,
+            commands::license_status,
+            commands::activate_license,
         ])
         .run(tauri::generate_context!())
         .expect("error while running DevClean");

@@ -25,9 +25,21 @@ export const Sidebar: React.FC<SidebarProps> = ({
       <div>
         <div className="brand">
           <div className="brand-emblem" aria-label="DevClean">
-            <svg width="16" height="16" viewBox="0 0 16 16" fill="none">
-              <rect x="2" y="2" width="12" height="12" rx="2.2" stroke="#10B981" strokeWidth="1.5" />
-              <path d="M5 6.3H11M5 9.7H8.5" stroke="#F4F6F8" strokeWidth="1.5" strokeLinecap="round" />
+            <svg width="20" height="20" viewBox="0 0 64 64" fill="none">
+              <path
+                d="M14 14V50H30A18 18 0 0 0 48 32"
+                stroke="#F4F6F8"
+                strokeWidth="6.5"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              />
+              <path
+                d="M34.1 11.6A18 18 0 0 1 48.5 21"
+                stroke="#10B981"
+                strokeWidth="6.5"
+                strokeLinecap="round"
+              />
+              <circle cx="30" cy="32" r="4.2" fill="#10B981" />
             </svg>
           </div>
           <div>

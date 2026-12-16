@@ -409,3 +409,96 @@ pub fn rollback_migration(
     });
     ok(&json!({ "started": true }))
 }
+
+#[tauri::command]
+pub fn set_sentinel_settings(
+    service: State<'_, AppService>,
+    tray_enabled: bool,
+    sentinel_enabled: bool,
+    threshold_gb: u64,
+) -> CmdResult {
+    let mut current = service.sentinel_settings();
+    current.tray_enabled = tray_enabled;
+    current.sentinel_enabled = sentinel_enabled;
+    current.threshold_gb = threshold_gb;
+    service.set_sentinel_settings(current);
+    ok(&service.sentinel_settings())
+}
+
+#[tauri::command]
+pub fn check_sentinel(app: AppHandle, service: State<'_, AppService>) -> CmdResult {
+    let alert = service.check_disk_sentinel();
+    if let Some(ref a) = alert {
+        if a.triggered {
+            let _ = app.emit("sentinel://alert", a);
+        }
+    }
+    ok(&alert)
+}
+
+#[tauri::command]
+pub async fn scan_duplicate_models() -> CmdResult {
+    let report = tauri::async_runtime::spawn_blocking(
+        devclean_core::dedup::scan_default_model_duplicates,
+    )
+    .await
+    .map_err(|e| json!({ "code": "SCAN_FAILED", "message": e.to_string() }).to_string())?;
+    ok(&report)
+}
+
+#[tauri::command]
+pub fn interrupted_migrations(service: State<'_, AppService>) -> CmdResult {
+    ok(&service.interrupted_migrations())
+}
+
+#[tauri::command]
+pub fn recover_migration(service: State<'_, AppService>, migration_id: String) -> CmdResult {
+    wrap(service.recover_migration(&migration_id))
+}
+
+#[tauri::command]
+pub fn migrate_custom_dir(
+    app: AppHandle,
+    service: State<'_, AppService>,
+    source_path: String,
+    target_drive: String,
+) -> CmdResult {
+    if !service.try_begin_migration() {
+        return ok(&json!({ "started": false, "reason": "已有搬家任务正在进行中" }));
+    }
+    let app_for_progress = app.clone();
+    tauri::async_runtime::spawn_blocking(move || {
+        let svc = app.state::<AppService>();
+        let progress: devclean_core::migrate::MigrateProgressFn = Arc::new(move |update| {
+            let _ = app_for_progress.emit("migrate://progress", update);
+        });
+        let outcome = svc.migrate_custom_dir(&PathBuf::from(&source_path), &target_drive, Some(progress));
+        svc.end_migration();
+        match outcome {
+            Ok(manifest) => {
+                let _ = app.emit("migrate://done", &manifest);
+            }
+            Err(err) => {
+                let _ = app.emit(
+                    "migrate://error",
+                    &json!({
+                        "code": err.code(),
+                        "message": err.to_string(),
+                        "retryable": err.retryable(),
+                    }),
+                );
+            }
+        }
+    });
+    ok(&json!({ "started": true }))
+}
+
+#[tauri::command]
+pub fn license_status(service: State<'_, AppService>) -> CmdResult {
+    ok(&service.license_status())
+}
+
+#[tauri::command]
+pub fn activate_license(service: State<'_, AppService>, key: String) -> CmdResult {
+    wrap(service.activate_license(&key))
+}

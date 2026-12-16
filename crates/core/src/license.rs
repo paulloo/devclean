@@ -1,0 +1,185 @@
+//! Offline Ed25519 License Key verification for DevClean Open-Core (Pro / Team).
+//!
+//! Privacy contract:
+//! - 100% offline cryptographic verification; zero license server phone-home.
+//! - Key format: `DEVCLEAN-<HEX_PAYLOAD>.<HEX_ED25519_SIG>`
+//!   where `<HEX_PAYLOAD>` is UTF-8 JSON of `LicensePayload`.
+
+use crate::config::Config;
+use crate::error::{DevcleanError, Result};
+use chrono::{DateTime, Utc};
+use ed25519_dalek::{Signature, Signer, SigningKey, Verifier, VerifyingKey};
+use serde::{Deserialize, Serialize};
+use std::fs;
+use std::path::PathBuf;
+
+/// Default embedded verifying key (can be overridden by `DEVCLEAN_LICENSE_PUBKEY`
+/// for Team/Enterprise self-signed deployments or local testing).
+const DEFAULT_LICENSE_PUBKEY_HEX: &str =
+    "d75a980182b10ab7d54bfed3c964073a0ee172f3daa62325af021a68f707511a";
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum LicenseTier {
+    Community,
+    Pro,
+    Team,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct LicensePayload {
+    pub tier: LicenseTier,
+    pub holder: String,
+    pub max_devices: u32,
+    pub expires_at: Option<DateTime<Utc>>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct LicenseStatus {
+    pub tier: LicenseTier,
+    pub active: bool,
+    pub holder: Option<String>,
+    pub max_devices: u32,
+    pub expires_at: Option<DateTime<Utc>>,
+    pub note: String,
+}
+
+impl Default for LicenseStatus {
+    fn default() -> Self {
+        Self {
+            tier: LicenseTier::Community,
+            active: false,
+            holder: None,
+            max_devices: 1,
+            expires_at: None,
+            note: "开源社区版 · 核心安全引擎永久免费".into(),
+        }
+    }
+}
+
+pub fn license_file_path(cfg: &Config) -> PathBuf {
+    cfg.data_dir.join("license.key")
+}
+
+/// Sign a license payload offline with a 32-byte hex Ed25519 secret key.
+pub fn sign_license(payload: &LicensePayload, secret_hex: &str) -> Result<String> {
+    let secret_bytes = hex::decode(secret_hex.trim())
+        .map_err(|_| DevcleanError::Config("invalid Ed25519 secret key hex".into()))?;
+    let secret_arr: [u8; 32] = secret_bytes
+        .try_into()
+        .map_err(|_| DevcleanError::Config("Ed25519 secret key must be 32 bytes".into()))?;
+    let signing = SigningKey::from_bytes(&secret_arr);
+    let json = serde_json::to_vec(payload)?;
+    let sig = signing.sign(&json);
+    Ok(format!("DEVCLEAN-{}.{}", hex::encode(json), hex::encode(sig.to_bytes())))
+}
+
+/// Verify an offline license key string against an Ed25519 public key (32-byte hex).
+pub fn verify_license_key(key: &str, pubkey_hex: &str) -> Result<LicenseStatus> {
+    let trimmed = key.trim();
+    let body = trimmed
+        .strip_prefix("DEVCLEAN-")
+        .ok_or_else(|| DevcleanError::Config("无效的授权码格式（需以 DEVCLEAN- 开头）".into()))?;
+    let (payload_hex, sig_hex) = body
+        .split_once('.')
+        .ok_or_else(|| DevcleanError::Config("授权码缺少签名段".into()))?;
+
+    let payload_bytes = hex::decode(payload_hex)
+        .map_err(|_| DevcleanError::Config("授权码载荷解码失败".into()))?;
+    let sig_bytes = hex::decode(sig_hex)
+        .map_err(|_| DevcleanError::Config("授权码签名解码失败".into()))?;
+    let sig_arr: [u8; 64] = sig_bytes
+        .try_into()
+        .map_err(|_| DevcleanError::Config("Ed25519 签名长度无效".into()))?;
+
+    let pub_bytes = hex::decode(pubkey_hex.trim())
+        .map_err(|_| DevcleanError::Config("无效的公钥 hex".into()))?;
+    let pub_arr: [u8; 32] = pub_bytes
+        .try_into()
+        .map_err(|_| DevcleanError::Config("Ed25519 公钥必须为 32 字节".into()))?;
+
+    let verifying = VerifyingKey::from_bytes(&pub_arr)
+        .map_err(|_| DevcleanError::Config("Ed25519 公钥无效".into()))?;
+    let sig = Signature::from_bytes(&sig_arr);
+    verifying
+        .verify(&payload_bytes, &sig)
+        .map_err(|_| DevcleanError::UnsafeOperation("授权码 Ed25519 签名校验失败".into()))?;
+
+    let payload: LicensePayload = serde_json::from_slice(&payload_bytes)?;
+    if let Some(exp) = payload.expires_at {
+        if Utc::now() > exp {
+            return Ok(LicenseStatus {
+                tier: LicenseTier::Community,
+                active: false,
+                holder: Some(payload.holder),
+                max_devices: payload.max_devices,
+                expires_at: Some(exp),
+                note: "授权已过更新期（历史版本仍可永久使用）".into(),
+            });
+        }
+    }
+
+    let note = match payload.tier {
+        LicenseTier::Pro => format!("Pro 专业版已激活 · 授权给 {}", payload.holder),
+        LicenseTier::Team => format!("Team 团队版已激活 · 授权给 {}", payload.holder),
+        LicenseTier::Community => "开源社区版".into(),
+    };
+    Ok(LicenseStatus {
+        tier: payload.tier,
+        active: payload.tier != LicenseTier::Community,
+        holder: Some(payload.holder),
+        max_devices: payload.max_devices,
+        expires_at: payload.expires_at,
+        note,
+    })
+}
+
+pub fn active_pubkey_hex() -> String {
+    std::env::var("DEVCLEAN_LICENSE_PUBKEY")
+        .ok()
+        .filter(|v| !v.trim().is_empty())
+        .unwrap_or_else(|| DEFAULT_LICENSE_PUBKEY_HEX.to_string())
+}
+
+pub fn load_license_status(cfg: &Config) -> LicenseStatus {
+    let path = license_file_path(cfg);
+    let Ok(raw) = fs::read_to_string(path) else {
+        return LicenseStatus::default();
+    };
+    verify_license_key(&raw, &active_pubkey_hex()).unwrap_or_default()
+}
+
+pub fn activate_license_key(cfg: &Config, key: &str) -> Result<LicenseStatus> {
+    let status = verify_license_key(key, &active_pubkey_hex())?;
+    fs::create_dir_all(&cfg.data_dir)?;
+    fs::write(license_file_path(cfg), key.trim())?;
+    Ok(status)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn ed25519_license_sign_verify_and_tamper_rejection() {
+        let secret = SigningKey::from_bytes(&[7u8; 32]);
+        let pub_hex = hex::encode(secret.verifying_key().to_bytes());
+        let sec_hex = hex::encode(secret.to_bytes());
+
+        let payload = LicensePayload {
+            tier: LicenseTier::Pro,
+            holder: "dev@example.com".into(),
+            max_devices: 3,
+            expires_at: None,
+        };
+        let key = sign_license(&payload, &sec_hex).unwrap();
+        let status = verify_license_key(&key, &pub_hex).unwrap();
+        assert!(status.active);
+        assert_eq!(status.tier, LicenseTier::Pro);
+        assert_eq!(status.max_devices, 3);
+
+        // Tamper 1 byte in payload -> must fail verification
+        let tampered = key.replacen("DEVCLEAN-7b", "DEVCLEAN-7c", 1);
+        assert!(verify_license_key(&tampered, &pub_hex).is_err());
+    }
+}
