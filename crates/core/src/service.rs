@@ -13,11 +13,47 @@ use crate::rules::RuleRegistry;
 use crate::scan::ScanService;
 use crate::telemetry::TelemetryQueue;
 use crate::update::{self, UpdateStatus};
+use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+struct UserPrefs {
+    include_artifacts: bool,
+    project_roots: Option<Vec<PathBuf>>,
+    excluded: Vec<PathBuf>,
+    retained: Vec<PathBuf>,
+}
+
+impl Default for UserPrefs {
+    fn default() -> Self {
+        Self {
+            include_artifacts: true,
+            project_roots: None,
+            excluded: Vec::new(),
+            retained: Vec::new(),
+        }
+    }
+}
+
+fn load_user_prefs(cfg: &Config) -> UserPrefs {
+    let path = cfg.data_dir.join("user-prefs.json");
+    let Ok(text) = std::fs::read_to_string(path) else {
+        return UserPrefs::default();
+    };
+    serde_json::from_str(&text).unwrap_or_default()
+}
+
+fn save_user_prefs(cfg: &Config, prefs: &UserPrefs) {
+    let path = cfg.data_dir.join("user-prefs.json");
+    if let Ok(text) = serde_json::to_string_pretty(prefs) {
+        let _ = std::fs::create_dir_all(&cfg.data_dir);
+        let _ = std::fs::write(path, text);
+    }
+}
 
 pub struct AppService {
     pub cfg: Config,
@@ -44,6 +80,7 @@ pub struct AppService {
     /// Independent cancel token: cancelling a project scan must not cancel a
     /// cache scan running at the same time (and vice versa).
     projects_cancel: Arc<AtomicBool>,
+    migration_running: Arc<AtomicBool>,
     pub project_threshold_days: i64,
 }
 
@@ -53,6 +90,7 @@ impl AppService {
         logging::init_logging(&cfg)?;
         platform::ensure_dirs(&cfg)?;
         let registry = RuleRegistry::load(&cfg)?;
+        let prefs = load_user_prefs(&cfg);
         tracing::info!(
             event = "app_start",
             app_version = crate::APP_VERSION,
@@ -62,18 +100,19 @@ impl AppService {
         Ok(Self {
             cfg,
             mode: CleanMode::Quarantine,
-            include_artifacts: AtomicBool::new(true),
+            include_artifacts: AtomicBool::new(prefs.include_artifacts),
             registry: Mutex::new(registry),
             last_scan: Mutex::new(None),
-            excluded: Mutex::new(Vec::new()),
-            retained: Mutex::new(Vec::new()),
-            project_roots: Mutex::new(None),
+            excluded: Mutex::new(prefs.excluded),
+            retained: Mutex::new(prefs.retained),
+            project_roots: Mutex::new(prefs.project_roots),
             last_projects: Mutex::new(None),
             known_project_paths: Mutex::new(Vec::new()),
             scan_running: Arc::new(AtomicBool::new(false)),
             scan_cancel: Arc::new(AtomicBool::new(false)),
             projects_running: Arc::new(AtomicBool::new(false)),
             projects_cancel: Arc::new(AtomicBool::new(false)),
+            migration_running: Arc::new(AtomicBool::new(false)),
             project_threshold_days: 180,
         })
     }
@@ -112,6 +151,25 @@ impl AppService {
 
     pub fn set_include_artifacts(&self, enabled: bool) {
         self.include_artifacts.store(enabled, Ordering::Relaxed);
+        self.persist_prefs();
+    }
+
+    fn persist_prefs(&self) {
+        let prefs = UserPrefs {
+            include_artifacts: self.include_artifacts.load(Ordering::Relaxed),
+            project_roots: self
+                .project_roots
+                .lock()
+                .unwrap_or_else(|e| e.into_inner())
+                .clone(),
+            excluded: self.excluded_snapshot(),
+            retained: self
+                .retained
+                .lock()
+                .unwrap_or_else(|e| e.into_inner())
+                .clone(),
+        };
+        save_user_prefs(&self.cfg, &prefs);
     }
 
     pub fn scan(&self) -> Result<ScanReport> {
@@ -169,6 +227,62 @@ impl AppService {
 
     pub fn scan_history(&self) -> Result<crate::history::HistoryTrend> {
         crate::history::compute_trend(&self.cfg)
+    }
+
+    pub fn drives(&self) -> Vec<crate::migrate::DriveInfo> {
+        crate::migrate::list_drives()
+    }
+
+    pub fn migration_overview(&self) -> crate::migrate::MigrationOverview {
+        crate::migrate::scan_migration_overview(&self.cfg)
+    }
+
+    pub fn migration_overview_cached(&self) -> Option<crate::migrate::MigrationOverview> {
+        crate::migrate::load_cached_migration_overview(&self.cfg)
+    }
+
+    pub fn migration_manifests(&self) -> Vec<crate::migrate::MigrationManifest> {
+        crate::migrate::list_manifests(&self.cfg)
+    }
+
+    pub fn try_begin_migration(&self) -> bool {
+        self.migration_running
+            .compare_exchange(false, true, Ordering::SeqCst, Ordering::SeqCst)
+            .is_ok()
+    }
+
+    pub fn end_migration(&self) {
+        self.migration_running.store(false, Ordering::SeqCst);
+    }
+
+    pub fn migrate_asset(
+        &self,
+        asset_id: &str,
+        target_drive: &str,
+        progress: Option<crate::migrate::MigrateProgressFn>,
+    ) -> Result<crate::migrate::MigrationManifest> {
+        let manifest = crate::migrate::migrate_asset(&self.cfg, asset_id, target_drive, progress)?;
+        self.record(
+            "migration_complete",
+            json!({
+                "asset_id": asset_id,
+                "bytes": manifest.bytes_migrated,
+            }),
+        );
+        Ok(manifest)
+    }
+
+    pub fn rollback_migration(
+        &self,
+        migration_id: &str,
+        progress: Option<crate::migrate::MigrateProgressFn>,
+    ) -> Result<crate::migrate::MigrationManifest> {
+        let manifest = crate::migrate::rollback_migration(&self.cfg, migration_id, progress)?;
+        self.record(
+            "migration_rollback",
+            json!({ "asset_id": manifest.asset_id }),
+        );
+        Ok(manifest)
     }
 
     pub fn last_report(&self) -> Result<ScanReport> {
@@ -250,6 +364,7 @@ impl AppService {
         // "never scan any project".
         let value = if roots.is_empty() { None } else { Some(roots) };
         *self.project_roots.lock().unwrap_or_else(|e| e.into_inner()) = value;
+        self.persist_prefs();
     }
 
     pub fn try_begin_project_scan(&self) -> bool {
@@ -357,10 +472,12 @@ impl AppService {
             .lock()
             .unwrap_or_else(|e| e.into_inner())
             .push(path);
+        self.persist_prefs();
     }
 
     pub fn set_excluded(&self, paths: Vec<PathBuf>) {
         *self.excluded.lock().unwrap_or_else(|e| e.into_inner()) = paths;
+        self.persist_prefs();
     }
 
     pub fn rules(&self) -> RulePackage {
@@ -405,6 +522,8 @@ impl AppService {
             "scan_running": self.is_scanning(),
             "projects_running": self.is_scanning_projects(),
             "project_roots": self.project_roots()
+                .iter().map(|p| p.to_string_lossy().to_string()).collect::<Vec<_>>(),
+            "excluded_paths": self.excluded_snapshot()
                 .iter().map(|p| p.to_string_lossy().to_string()).collect::<Vec<_>>(),
             "project_count": self.last_projects.lock().unwrap_or_else(|e| e.into_inner())
                 .as_ref().map(|r| r.projects.len()).unwrap_or(0),

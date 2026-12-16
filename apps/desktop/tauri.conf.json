@@ -4,18 +4,19 @@
   "version": "0.1.0",
   "identifier": "com.devclean.desktop",
   "build": {
-    "frontendDist": "../ui"
+    "beforeBuildCommand": "npm --prefix ../ui run build",
+    "frontendDist": "../ui/dist"
   },
   "app": {
     "withGlobalTauri": true,
     "windows": [
       {
         "label": "main",
-        "title": "DevClean · 开发者磁盘治理",
-        "width": 1180,
-        "height": 780,
-        "minWidth": 960,
-        "minHeight": 620,
+        "title": "DevClean · 开发者磁盘治理驾驶舱",
+        "width": 1240,
+        "height": 800,
+        "minWidth": 1000,
+        "minHeight": 660,
         "resizable": true
       }
     ],
@@ -24,8 +25,11 @@
     }
   },
   "bundle": {
-    "active": false,
-    "targets": ["msi", "nsis"],
-    "icon": ["icons/icon.ico"]
+    "active": true,
+    "targets": ["msi", "nsis", "dmg", "appimage"],
+    "icon": ["icons/icon.ico"],
+    "macOS": {
+      "minimumSystemVersion": "12.0"
+    }
   }
 }

@@ -86,14 +86,18 @@ const ELECTRON_APPS: [(&str, &str, &str); 8] = [
     ("vscodium", "VSCodium", r"%APPDATA%\VSCodium"),
 ];
 
-/// Platform-aware built-in ruleset. On macOS, native Apple/Homebrew/Xcode/AI
-/// paths are returned; on Windows (and default), Windows baselines are used.
+/// Platform-aware built-in ruleset. Selects native paths for Windows, macOS,
+/// and Linux respectively.
 pub fn builtin_rules() -> Vec<Rule> {
     #[cfg(target_os = "macos")]
     {
         macos_rules()
     }
-    #[cfg(not(target_os = "macos"))]
+    #[cfg(target_os = "linux")]
+    {
+        linux_rules()
+    }
+    #[cfg(not(any(target_os = "macos", target_os = "linux")))]
     {
         windows_rules()
     }
@@ -523,6 +527,7 @@ pub fn windows_rules() -> Vec<Rule> {
     rules
 }
 
+
 /// macOS baselines covering Apple developer stacks (Xcode, CoreSimulator,
 /// Homebrew, CocoaPods, SwiftPM), common language caches, and AI Agents / local models.
 pub fn macos_rules() -> Vec<Rule> {
@@ -769,12 +774,196 @@ pub fn macos_rules() -> Vec<Rule> {
     rules
 }
 
+/// Native Linux ruleset (XDG ~/.cache, ~/.local/share, ~/.config) for cloud
+/// devboxes, WSL interiors, and Linux desktops.
+pub fn linux_rules() -> Vec<Rule> {
+    let mut rules = vec![
+        rule(
+            "npm.cache", "npm", Level::L1,
+            &["npm"], &["npm_config_cache"],
+            &["~/.npm"],
+            "npm 官方内容寻址缓存，损坏可自愈",
+            "下次 npm install 会重新下载依赖；已安装项目不受影响",
+        ),
+        with_env_suffix(
+            rule(
+                "pnpm.store", "pnpm", Level::L1,
+                &["pnpm"], &[],
+                &["~/.local/share/pnpm/store", "~/.pnpm-store"],
+                "pnpm 全局内容寻址仓库",
+                "已安装项目的硬链接会失效，需重新 pnpm install",
+            ),
+            "PNPM_HOME", "store",
+        ),
+        rule(
+            "yarn.cache", "yarn", Level::L1,
+            &["yarn"], &["YARN_CACHE_FOLDER"],
+            &["~/.cache/yarn"],
+            "Yarn 全局包缓存",
+            "下次 yarn install 需重新下载",
+        ),
+        with_env_suffix(
+            rule(
+                "bun.cache", "bun", Level::L1,
+                &["bun"], &[],
+                &["~/.bun/install/cache"],
+                "Bun 全局安装缓存",
+                "下次 bun install 需重新下载",
+            ),
+            "BUN_INSTALL", "install/cache",
+        ),
+        with_env_suffix(
+            rule(
+                "cargo.registry-cache", "cargo", Level::L1,
+                &[], &[],
+                &["~/.cargo/registry/cache"],
+                "Cargo crate 压缩包缓存",
+                "下次 cargo build 会重新下载 crate 压缩包",
+            ),
+            "CARGO_HOME", "registry/cache",
+        ),
+        rule(
+            "go.build-cache", "go", Level::L1,
+            &["go-cache"], &["GOCACHE"],
+            &["~/.cache/go-build"],
+            "Go 构建缓存",
+            "首次 go build 会重新生成缓存",
+        ),
+        rule(
+            "pip.cache", "pip", Level::L1,
+            &["pip"], &["PIP_CACHE_DIR"],
+            &["~/.cache/pip"],
+            "pip HTTP 与 wheel 缓存",
+            "下次 pip install 需重新下载 wheel",
+        ),
+        rule(
+            "uv.cache", "uv", Level::L1,
+            &["uv"], &["UV_CACHE_DIR"],
+            &["~/.cache/uv"],
+            "uv Python 包缓存",
+            "下次 uv sync 需重新下载；虚拟环境不受影响",
+        ),
+        rule(
+            "conda.pkgs", "Conda", Level::L2,
+            &[], &["CONDA_PKGS_DIRS"],
+            &["~/.conda/pkgs", "~/miniconda3/pkgs", "~/anaconda3/pkgs"],
+            "Conda / Mamba 包缓存",
+            "已创建的环境不受影响；新建环境需重新下载包",
+        ),
+        rule(
+            "claude-code.caches", "Claude Code", Level::L1,
+            &[], &[],
+            &["~/.claude/debug", "~/.claude/shell-snapshots", "~/.claude/statsig"],
+            "Claude Code 调试日志与临时 Shell 快照（不含会话与 Skills）",
+            "重启 Claude Code 自动重建；会话、CLAUDE.md 与 skills 受 L3 保护",
+        ),
+        rule(
+            "codex.logs", "Codex CLI", Level::L1,
+            &[], &[],
+            &["~/.codex/log", "~/.codex/tmp"],
+            "Codex CLI 运行日志与临时文件",
+            "重启自动重建；登录态、配置与会话均保留",
+        ),
+        rule(
+            "gemini-cli.tmp", "Gemini CLI", Level::L1,
+            &[], &[],
+            &["~/.gemini/tmp"],
+            "Gemini CLI 临时运行文件",
+            "下次运行自动重建；skills 与凭据受 L3 保护",
+        ),
+        with_env_suffix(
+            rule(
+                "huggingface.hub", "Hugging Face", Level::L2,
+                &[], &["HUGGINGFACE_HUB_CACHE"],
+                &["~/.cache/huggingface/hub"],
+                "Hugging Face Hub 本地模型权重缓存",
+                "下次加载对应模型需重新下载权重；代码不受影响",
+            ),
+            "HF_HOME", "hub",
+        ),
+        rule(
+            "modelscope.cache", "ModelScope", Level::L2,
+            &[], &["MODELSCOPE_CACHE"],
+            &["~/.cache/modelscope/hub"],
+            "魔搭 ModelScope 本地模型权重缓存",
+            "下次加载模型需重新下载权重",
+        ),
+        rule(
+            "torch.cache", "PyTorch", Level::L2,
+            &[], &["TORCH_HOME"],
+            &["~/.cache/torch"],
+            "PyTorch 预训练模型与 Hub 缓存",
+            "下次加载预训练权重会重新下载",
+        ),
+    ];
+
+    const LINUX_ELECTRON: [(&str, &str, &str); 4] = [
+        ("vscode", "VS Code", "~/.config/Code"),
+        ("cursor", "Cursor", "~/.config/Cursor"),
+        ("windsurf", "Windsurf", "~/.config/Windsurf"),
+        ("claude", "Claude", "~/.config/Claude"),
+    ];
+    for (id, tool, base) in LINUX_ELECTRON {
+        let paths: Vec<String> = ELECTRON_CACHE_DIRS
+            .iter()
+            .map(|sub| format!("{base}/{sub}"))
+            .collect();
+        let refs: Vec<&str> = paths.iter().map(String::as_str).collect();
+        rules.push(rule(
+            &format!("{id}.caches"),
+            tool,
+            Level::L1,
+            &[],
+            &[],
+            &refs,
+            "Electron 可重建缓存与日志，不含会话与凭据",
+            "重启客户端后自动重建；会话记录、账号与配置保持不变",
+        ));
+    }
+
+    let mut vscode_config = rule(
+        "vscode.user-config", "VS Code", Level::L3,
+        &[], &[],
+        &[
+            "~/.config/Code/User/settings.json",
+            "~/.config/Code/User/keybindings.json",
+            "~/.config/Code/User/snippets",
+            "~/.config/Code/User/globalStorage",
+        ],
+        "用户配置、快捷键、片段与登录态所在位置，禁止清理",
+        "硬保护项，永不进入可清理列表",
+    );
+    vscode_config.protected = true;
+    vscode_config.enabled = false;
+    rules.push(vscode_config);
+
+    let mut ai_agent_assets = rule(
+        "ai.agent-assets", "AI Agents", Level::L3,
+        &[], &[],
+        &[],
+        "AI Agent 的 Skills、CLAUDE.md / AGENTS.md、mcp.json、Memory 与会话记录为硬保护项",
+        "按组件名代码级永久保护，永不进入可清理列表",
+    );
+    ai_agent_assets.protected = true;
+    ai_agent_assets.enabled = false;
+    rules.push(ai_agent_assets);
+
+    rules
+}
+
 /// Directories whose layout depends on an installed version cannot be hard-coded.
 /// Discover JetBrains / Visual Studio version folders at scan time and only
 /// target their rebuildable subdirectories.
 pub fn discover_extra_rules() -> Vec<Rule> {
     let mut out = Vec::new();
-    if let Some(base) = expand_pattern(r"%LOCALAPPDATA%\JetBrains") {
+    let jetbrains_root = if cfg!(target_os = "macos") {
+        expand_pattern("~/Library/Caches/JetBrains")
+    } else if cfg!(target_os = "linux") {
+        expand_pattern("~/.cache/JetBrains")
+    } else {
+        expand_pattern(r"%LOCALAPPDATA%\JetBrains")
+    };
+    if let Some(base) = jetbrains_root {
         if let Ok(entries) = fs::read_dir(&base) {
             for (index, entry) in entries.flatten().enumerate() {
                 let version_dir = entry.path();
@@ -1100,5 +1289,28 @@ mod tests {
             .unwrap()
             .level = Level::L1;
         assert!(registry.apply_update(incoming, &[]).is_err());
+    }
+
+    #[test]
+    fn all_three_os_rulesets_are_valid_and_keep_l3_protections() {
+        for (name, rules) in [
+            ("windows", windows_rules()),
+            ("macos", macos_rules()),
+            ("linux", linux_rules()),
+        ] {
+            assert!(rules.len() >= 18, "{name} ruleset too small");
+            assert!(
+                rules.iter().any(|r| r.id == "ai.agent-assets" && r.protected && r.level == Level::L3),
+                "{name} missing L3 ai.agent-assets"
+            );
+            assert!(
+                rules.iter().any(|r| r.id == "vscode.user-config" && r.protected && r.level == Level::L3),
+                "{name} missing L3 vscode.user-config"
+            );
+            assert!(
+                rules.iter().any(|r| r.id == "huggingface.hub"),
+                "{name} missing huggingface.hub"
+            );
+        }
     }
 }

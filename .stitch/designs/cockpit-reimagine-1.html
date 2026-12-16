@@ -1,0 +1,433 @@
+<!DOCTYPE html>
+
+<html class="dark" lang="zh-CN"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>DevClean — 空间中枢 · 硬件遥测仪表</title>
+<link href="https://fonts.googleapis.com" rel="preconnect"/>
+<link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/>
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&amp;family=Plus+Jakarta+Sans:wght@400;500;600;700&amp;family=Space+Grotesk:wght@500;600;700&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<script id="tailwind-config">
+  tailwind.config = {
+    darkMode: "class",
+    theme: {
+      extend: {
+        "colors": {
+          "surface-tint": "#4edea3",
+          "precision-emerald": "#10B981",
+          "on-surface": "#e2e2e6",
+          "crisp-titanium": "#F4F6F8",
+          "on-background": "#e2e2e6",
+          "outline-variant": "#3c4a42",
+          "on-primary-fixed-variant": "#005236",
+          "error-container": "#93000a",
+          "on-surface-variant": "#bbcabf",
+          "secondary-container": "#d97707",
+          "on-secondary-fixed": "#2f1500",
+          "surface": "#111317",
+          "surface-container-highest": "#333538",
+          "primary": "#4edea3",
+          "inverse-on-surface": "#2f3034",
+          "inverse-primary": "#006c49",
+          "tertiary": "#ffb3af",
+          "hairline-active": "rgba(255, 255, 255, 0.16)",
+          "error": "#ffb4ab",
+          "on-primary-container": "#00422b",
+          "on-tertiary": "#650911",
+          "surface-variant": "#333538",
+          "on-secondary": "#4d2600",
+          "on-tertiary-container": "#711419",
+          "cool-ash": "#8B95A5",
+          "signal-crimson": "#DC2626",
+          "surface-container-low": "#1a1c1f",
+          "obsidian-canvas": "#0B0D10",
+          "primary-fixed-dim": "#4edea3",
+          "secondary-fixed": "#ffdcc3",
+          "slate-panel": "#181D25",
+          "secondary-fixed-dim": "#ffb77d",
+          "dim-steel": "#555F70",
+          "surface-bright": "#37393d",
+          "on-primary-fixed": "#002113",
+          "tertiary-fixed": "#ffdad7",
+          "primary-container": "#10b981",
+          "hairline-grid": "rgba(255, 255, 255, 0.08)",
+          "surface-container-lowest": "#0c0e11",
+          "background": "#111317",
+          "on-error-container": "#ffdad6",
+          "on-error": "#690005",
+          "graphite-surface": "#12161C",
+          "on-secondary-container": "#432100",
+          "primary-fixed": "#6ffbbe",
+          "tertiary-fixed-dim": "#ffb3af",
+          "on-secondary-fixed-variant": "#6e3900",
+          "secondary": "#ffb77d",
+          "thermal-amber": "#D97706",
+          "on-tertiary-fixed-variant": "#842225",
+          "surface-container-high": "#282a2d",
+          "tertiary-container": "#fc7c78",
+          "inverse-surface": "#e2e2e6",
+          "on-primary": "#003824",
+          "surface-dim": "#111317",
+          "surface-container": "#1e2023",
+          "outline": "#86948a",
+          "on-tertiary-fixed": "#410005"
+        },
+        "borderRadius": {
+          "DEFAULT": "0.125rem",
+          "lg": "0.25rem",
+          "xl": "0.5rem",
+          "full": "0.75rem"
+        },
+        "spacing": {
+          "space-xl": "2rem",
+          "margin": "1.5rem",
+          "space-lg": "1.5rem",
+          "gutter": "1rem",
+          "space-sm": "0.5rem",
+          "space-xs": "0.25rem",
+          "space-md": "1rem"
+        },
+        "fontFamily": {
+          "headline-lg": ["\"Space Grotesk\", sans-serif"],
+          "telemetry-lg": ["\"JetBrains Mono\", monospace"],
+          "body-md": ["\"Plus Jakarta Sans\", sans-serif"],
+          "headline-sm": ["\"Space Grotesk\", sans-serif"],
+          "headline-md": ["\"Space Grotesk\", sans-serif"],
+          "body-sm": ["\"Plus Jakarta Sans\", sans-serif"],
+          "telemetry-num": ["\"JetBrains Mono\", monospace"],
+          "ui-label": ["\"Plus Jakarta Sans\", sans-serif"]
+        },
+        "fontSize": {
+          "headline-lg": ["28px", { "lineHeight": "36px", "letterSpacing": "-0.025em", "fontWeight": "600" }],
+          "telemetry-lg": ["24px", { "lineHeight": "32px", "fontWeight": "600" }],
+          "body-md": ["14px", { "lineHeight": "20px", "fontWeight": "400" }],
+          "headline-sm": ["16px", { "lineHeight": "24px", "letterSpacing": "-0.025em", "fontWeight": "500" }],
+          "headline-md": ["20px", { "lineHeight": "28px", "letterSpacing": "-0.025em", "fontWeight": "600" }],
+          "body-sm": ["13px", { "lineHeight": "18px", "fontWeight": "400" }],
+          "telemetry-num": ["13px", { "lineHeight": "18px", "fontWeight": "500" }],
+          "ui-label": ["12px", { "lineHeight": "16px", "letterSpacing": "0.02em", "fontWeight": "500" }]
+        }
+      }
+    }
+  }
+</script>
+<style>
+  .tabular-nums {
+    font-variant-numeric: tabular-nums;
+  }
+  .material-symbols-outlined {
+    font-variation-settings: 'FILL' 0, 'wght' 300, 'GRAD' 0, 'opsz' 20;
+    font-size: 18px;
+    line-height: 1;
+    user-select: none;
+  }
+  @keyframes pulse-dot {
+    0%, 100% { opacity: 1; transform: scale(1); }
+    50% { opacity: 0.4; transform: scale(0.85); }
+  }
+  .animate-pulse-dot {
+    animation: pulse-dot 2.2s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+  }
+  @keyframes scan-progress {
+    0% { transform: translateX(-100%); }
+    100% { transform: translateX(400%); }
+  }
+  .animate-scan-bar {
+    animation: scan-progress 1.4s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+  }
+  ::-webkit-scrollbar {
+    width: 6px;
+    height: 6px;
+  }
+  ::-webkit-scrollbar-track {
+    background: #0B0D10;
+  }
+  ::-webkit-scrollbar-thumb {
+    background: rgba(255, 255, 255, 0.12);
+    border-radius: 3px;
+  }
+  ::-webkit-scrollbar-thumb:hover {
+    background: rgba(255, 255, 255, 0.22);
+  }
+</style>
+</head>
+<body class="bg-obsidian-canvas text-crisp-titanium font-body-md text-body-md antialiased selection:bg-precision-emerald/25 selection:text-primary min-h-screen flex flex-col overflow-x-hidden">
+<!-- Top Telemetry Scan Progress Bar -->
+<div class="fixed top-0 left-0 right-0 h-0.5 bg-obsidian-canvas z-50 hidden overflow-hidden" id="scan-progress-bar">
+<div class="h-full w-1/4 bg-precision-emerald animate-scan-bar"></div>
+</div>
+<!-- 1. Top Command Bar -->
+<header class="bg-obsidian-canvas border-b border-hairline-grid sticky top-0 z-40">
+<div class="w-full px-space-lg py-3.5 grid grid-cols-[1fr_auto_1fr] items-center gap-4">
+<!-- Left: Brand Mark -->
+<div class="flex items-center gap-3">
+<div aria-label="DevClean 几何徽标" class="w-7 h-7 rounded-lg bg-graphite-surface border border-hairline-grid flex items-center justify-center shrink-0">
+<svg fill="none" height="15" viewbox="0 0 16 16" width="15" xmlns="http://www.w3.org/2000/svg">
+<rect height="12" rx="2" stroke="#10B981" stroke-width="1.5" width="12" x="2" y="2"></rect>
+<path d="M5 6.5H11M5 9.5H8.5" stroke="#F4F6F8" stroke-linecap="round" stroke-width="1.5"></path>
+</svg>
+</div>
+<div class="flex items-baseline gap-2.5">
+<span class="font-headline-md text-headline-md font-semibold text-crisp-titanium tracking-tight">DevClean</span>
+<span class="hidden sm:inline font-telemetry-num text-[11px] text-dim-steel tabular-nums">SHA-256 · NTFS JUNCTION</span>
+</div>
+</div>
+<!-- Center: Ctrl+K Command Palette Trigger Pill -->
+<button class="group flex items-center gap-3 px-4 py-1.5 rounded-full bg-graphite-surface border border-hairline-grid hover:border-hairline-active transition-all duration-150" id="cmd-palette-trigger" type="button">
+<span class="material-symbols-outlined text-dim-steel group-hover:text-cool-ash text-[16px]" data-icon="search">search</span>
+<span class="font-ui-label text-ui-label text-cool-ash group-hover:text-crisp-titanium transition-colors">Ctrl+K · 搜索命令、路径或规则</span>
+<kbd class="hidden md:inline-flex items-center px-1.5 py-0.5 rounded bg-obsidian-canvas border border-hairline-grid font-telemetry-num text-[10px] text-dim-steel">⌘K</kbd>
+</button>
+<!-- Right: Read-Only Probe Status + Full Scan CTA -->
+<div class="flex items-center justify-end gap-3">
+<div class="flex items-center gap-2 px-3 py-1.5 rounded-full bg-graphite-surface border border-hairline-grid">
+<span class="w-2 h-2 rounded-full bg-precision-emerald animate-pulse-dot"></span>
+<span class="font-ui-label text-ui-label text-cool-ash" id="probe-status-text">只读探测中</span>
+</div>
+<button class="px-4 py-1.5 rounded-xl bg-precision-emerald text-on-primary-fixed font-ui-label text-ui-label font-semibold hover:bg-primary transition-all duration-150 active:translate-y-px flex items-center gap-1.5" id="btn-full-scan" type="button">
+<svg fill="none" height="14" viewbox="0 0 16 16" width="14" xmlns="http://www.w3.org/2000/svg">
+<path d="M2.5 5V3.5C2.5 2.94772 2.94772 2.5 3.5 2.5H5M11 2.5H12.5C13.0523 2.5 13.5 2.94772 13.5 3.5V5M13.5 11V12.5C13.5 13.0523 13.0523 13.5 12.5 13.5H11M5 13.5H3.5C2.94772 13.5 2.5 13.0523 2.5 12.5V11" stroke="currentColor" stroke-linecap="round" stroke-width="1.5"></path>
+<path d="M4 8H12" stroke="currentColor" stroke-linecap="round" stroke-width="1.5"></path>
+</svg>
+<span>全盘扫描</span>
+</button>
+</div>
+</div>
+</header>
+<!-- 2. Main Viewport: Asymmetric 2-Column Split (1.15fr / 1fr) -->
+<main class="flex-1 grid grid-cols-1 lg:grid-cols-[1.15fr_1fr] divide-y lg:divide-y-0 lg:divide-x divide-hairline-grid">
+<!-- LEFT ZONE: Orbital HUD -->
+<section class="bg-obsidian-canvas p-space-lg lg:p-space-xl flex flex-col justify-between gap-space-lg">
+<!-- Zone Header -->
+<div class="flex items-center justify-between">
+<div class="flex items-center gap-2.5">
+<span class="font-telemetry-num text-[11px] uppercase tracking-widest text-dim-steel">SYS-VOL // 01</span>
+<span class="text-hairline-active">/</span>
+<h1 class="font-headline-sm text-headline-sm text-crisp-titanium">系统盘 C: 轨道遥测</h1>
+</div>
+<span class="font-telemetry-num text-[11px] text-cool-ash tabular-nums">NVMe PCIe 4.0 · 512.0 GB</span>
+</div>
+<!-- Centerpiece: Precision Orbital Radial HUD Gauge (SVG) -->
+<div class="flex-1 flex flex-col items-center justify-center py-4">
+<div class="relative w-full max-w-[380px] aspect-square flex items-center justify-center">
+<svg class="w-full h-full -rotate-90" viewbox="0 0 360 360" xmlns="http://www.w3.org/2000/svg">
+<!-- Subtle Crosshair & Orbital Gridlines -->
+<circle cx="180" cy="180" fill="none" r="166" stroke="rgba(255,255,255,0.04)" stroke-dasharray="2 6" stroke-width="1"></circle>
+<circle cx="180" cy="180" fill="none" r="90" stroke="rgba(255,255,255,0.05)" stroke-width="1"></circle>
+<!-- Outer Arc Track (Total Usage: 512.0 GB) -->
+<!-- r=150, circumference = 2 * pi * 150 = 942.48 -->
+<circle cx="180" cy="180" fill="none" r="150" stroke="#12161C" stroke-width="14"></circle>
+<!-- Outer Arc Active (83.7% = 788.85) -->
+<circle class="transition-all duration-700" cx="180" cy="180" fill="none" r="150" stroke="#D97706" stroke-dasharray="788.85 942.48" stroke-linecap="round" stroke-width="14"></circle>
+<!-- Middle Arc Track (Migratable Assets) -->
+<!-- r=126, circumference = 2 * pi * 126 = 791.68 -->
+<circle cx="180" cy="180" fill="none" r="126" stroke="#12161C" stroke-width="11"></circle>
+<!-- Middle Arc Active (86.2 / 512.0 = 16.84% -> 133.3, or scaled visually for telemetry clarity: ~42% arc = 332) -->
+<circle class="transition-all duration-700" cx="180" cy="180" fill="none" r="126" stroke="#10B981" stroke-dasharray="332 791.68" stroke-linecap="round" stroke-width="11"></circle>
+<!-- Inner Arc Track (Cleanable Cache) -->
+<!-- r=104, circumference = 2 * pi * 104 = 653.45 -->
+<circle cx="180" cy="180" fill="none" r="104" stroke="#12161C" stroke-width="8"></circle>
+<!-- Inner Arc Active (32.2 GB -> ~160) -->
+<circle class="transition-all duration-700" cx="180" cy="180" fill="none" r="104" stroke="#4edea3" stroke-dasharray="160 653.45" stroke-linecap="round" stroke-opacity="0.75" stroke-width="8"></circle>
+</svg>
+<!-- Center Telemetry Readout -->
+<div class="absolute inset-0 flex flex-col items-center justify-center text-center pointer-events-none">
+<span class="font-telemetry-num text-[11px] uppercase tracking-widest text-cool-ash">C: 已用占比</span>
+<div class="flex items-baseline gap-0.5 mt-1">
+<span class="font-telemetry-lg text-[44px] leading-none font-semibold text-crisp-titanium tabular-nums tracking-tight">83.7</span>
+<span class="font-telemetry-num text-headline-sm text-thermal-amber">%</span>
+</div>
+<span class="font-telemetry-num text-[12px] text-cool-ash tabular-nums mt-2">428.6 GB / 512.0 GB</span>
+</div>
+</div>
+<!-- Concentric Arc Legend -->
+<div class="grid grid-cols-3 gap-3 w-full max-w-[440px] mt-4">
+<div class="bg-graphite-surface border border-hairline-grid rounded-lg px-3 py-2.5 flex flex-col gap-1">
+<div class="flex items-center gap-1.5">
+<span class="w-2 h-2 rounded-full bg-thermal-amber shrink-0"></span>
+<span class="font-ui-label text-[11px] text-cool-ash">总占用</span>
+</div>
+<span class="font-telemetry-num text-telemetry-num text-crisp-titanium tabular-nums font-semibold">428.6 GB</span>
+</div>
+<div class="bg-graphite-surface border border-hairline-grid rounded-lg px-3 py-2.5 flex flex-col gap-1">
+<div class="flex items-center gap-1.5">
+<span class="w-2 h-2 rounded-full bg-precision-emerald shrink-0"></span>
+<span class="font-ui-label text-[11px] text-cool-ash">可无损迁出</span>
+</div>
+<span class="font-telemetry-num text-telemetry-num text-primary tabular-nums font-semibold">86.2 GB</span>
+</div>
+<div class="bg-graphite-surface border border-hairline-grid rounded-lg px-3 py-2.5 flex flex-col gap-1">
+<div class="flex items-center gap-1.5">
+<span class="w-2 h-2 rounded-full bg-primary/75 shrink-0"></span>
+<span class="font-ui-label text-[11px] text-cool-ash">可清理缓存</span>
+</div>
+<span class="font-telemetry-num text-telemetry-num text-crisp-titanium tabular-nums font-semibold">32.2 GB</span>
+</div>
+</div>
+</div>
+<!-- Bottom: Minimal D: Target Volume Telemetry Strip -->
+<div class="bg-graphite-surface border border-hairline-grid rounded-xl px-space-md py-3.5 flex flex-col gap-2.5">
+<div class="flex flex-wrap items-center justify-between gap-2">
+<div class="flex items-center gap-2">
+<span class="font-telemetry-num text-telemetry-num font-semibold text-crisp-titanium tabular-nums">D:</span>
+<span class="px-1.5 py-0.5 rounded bg-precision-emerald/15 border border-precision-emerald/30 font-telemetry-num text-[10px] text-primary tracking-wider">推荐目标盘</span>
+<span class="font-body-sm text-body-sm text-cool-ash">高速扩展数据卷</span>
+</div>
+<div class="flex items-center gap-2 font-telemetry-num text-[12px] tabular-nums">
+<span class="text-crisp-titanium">312.4 GB</span>
+<span class="text-dim-steel">/</span>
+<span class="text-cool-ash">1.00 TB</span>
+<span class="text-primary ml-1">可用 687.6 GB</span>
+</div>
+</div>
+<div class="w-full h-1.5 bg-obsidian-canvas rounded-full overflow-hidden border border-hairline-grid">
+<div class="h-full bg-precision-emerald/60" style="width: 31.2%;"></div>
+</div>
+</div>
+</section>
+<!-- RIGHT ZONE: Data-Conduit Pipeline -->
+<section class="bg-obsidian-canvas p-space-lg lg:p-space-xl flex flex-col justify-between gap-space-lg">
+<!-- Zone Header -->
+<div class="flex flex-wrap items-center justify-between gap-3">
+<div class="flex items-center gap-2.5">
+<span class="font-telemetry-num text-[11px] uppercase tracking-widest text-dim-steel">CONDUIT // 02</span>
+<span class="text-hairline-active">/</span>
+<h2 class="font-headline-sm text-headline-sm text-crisp-titanium">无损数据管道</h2>
+</div>
+<div class="flex items-center gap-2 font-telemetry-num text-[11px] text-cool-ash bg-graphite-surface border border-hairline-grid px-2.5 py-1 rounded-lg">
+<span class="text-crisp-titanium">C:</span>
+<span class="text-precision-emerald">→</span>
+<span class="text-primary">NTFS Junction</span>
+<span class="text-precision-emerald">→</span>
+<span class="text-crisp-titanium">D:\DevClean-Migrated</span>
+</div>
+</div>
+<!-- Visual Data-Conduit Pipeline Diagram -->
+<div class="flex-1 flex flex-col justify-center gap-3.5 relative">
+<!-- Conduit Node 1: HuggingFace -->
+<div class="bg-graphite-surface border border-hairline-grid hover:border-hairline-active rounded-xl p-4 transition-colors flex flex-col gap-3">
+<div class="flex items-start justify-between gap-3">
+<div class="flex items-center gap-2.5">
+<span class="w-2 h-2 rounded-full bg-precision-emerald shrink-0"></span>
+<span class="font-body-md text-body-md font-medium text-crisp-titanium">HuggingFace 模型与数据集缓存</span>
+</div>
+<span class="font-telemetry-num text-telemetry-num text-crisp-titanium tabular-nums font-semibold shrink-0">48.2 GB</span>
+</div>
+<!-- Conduit Path Visualization -->
+<div class="flex flex-wrap items-center justify-between gap-3 pt-1">
+<div class="flex flex-wrap items-center gap-2 font-telemetry-num text-[11px] tabular-nums">
+<span class="px-2 py-0.5 rounded bg-obsidian-canvas border border-hairline-grid text-cool-ash">%USERPROFILE%\.cache\huggingface</span>
+<span class="text-dim-steel">──</span>
+<span class="px-2 py-0.5 rounded bg-precision-emerald/10 border border-precision-emerald/30 text-primary">NTFS Junction → D:\DevClean-Migrated\hf_cache</span>
+</div>
+<button class="px-3 py-1.5 rounded-lg bg-precision-emerald text-on-primary-fixed font-ui-label text-ui-label font-semibold hover:bg-primary transition-all duration-150 active:translate-y-px shrink-0" type="button">
+            无损搬家
+          </button>
+</div>
+</div>
+<!-- Conduit Node 2: Ollama (Already Linked) -->
+<div class="bg-graphite-surface border border-precision-emerald/25 hover:border-precision-emerald/45 rounded-xl p-4 transition-colors flex flex-col gap-3">
+<div class="flex items-start justify-between gap-3">
+<div class="flex items-center gap-2.5 flex-wrap">
+<span class="w-2 h-2 rounded-full bg-primary shrink-0"></span>
+<span class="font-body-md text-body-md font-medium text-crisp-titanium">Ollama 本地大模型仓库</span>
+<span class="px-2 py-0.5 rounded bg-precision-emerald/15 border border-precision-emerald/30 font-telemetry-num text-[11px] text-primary">已联接 D:</span>
+</div>
+<span class="font-telemetry-num text-telemetry-num text-crisp-titanium tabular-nums font-semibold shrink-0">24.6 GB</span>
+</div>
+<!-- Conduit Path Visualization -->
+<div class="flex flex-wrap items-center justify-between gap-3 pt-1">
+<div class="flex flex-wrap items-center gap-2 font-telemetry-num text-[11px] tabular-nums">
+<span class="px-2 py-0.5 rounded bg-obsidian-canvas border border-hairline-grid text-cool-ash">%USERPROFILE%\.ollama\models</span>
+<span class="text-precision-emerald">━━</span>
+<span class="px-2 py-0.5 rounded bg-obsidian-canvas border border-hairline-grid text-cool-ash">NTFS Junction → D:\DevClean-Migrated\ollama</span>
+</div>
+<button class="px-3 py-1.5 rounded-lg bg-transparent border border-hairline-grid hover:border-hairline-active text-crisp-titanium font-ui-label text-ui-label transition-all duration-150 active:translate-y-px shrink-0" type="button">
+            一键回迁
+          </button>
+</div>
+</div>
+<!-- Conduit Node 3: Cargo & Rustup -->
+<div class="bg-graphite-surface border border-hairline-grid hover:border-hairline-active rounded-xl p-4 transition-colors flex flex-col gap-3">
+<div class="flex items-start justify-between gap-3">
+<div class="flex items-center gap-2.5">
+<span class="w-2 h-2 rounded-full bg-precision-emerald shrink-0"></span>
+<span class="font-body-md text-body-md font-medium text-crisp-titanium">Cargo &amp; Rustup 工具链仓库</span>
+</div>
+<span class="font-telemetry-num text-telemetry-num text-crisp-titanium tabular-nums font-semibold shrink-0">13.4 GB</span>
+</div>
+<!-- Conduit Path Visualization -->
+<div class="flex flex-wrap items-center justify-between gap-3 pt-1">
+<div class="flex flex-wrap items-center gap-2 font-telemetry-num text-[11px] tabular-nums">
+<span class="px-2 py-0.5 rounded bg-obsidian-canvas border border-hairline-grid text-cool-ash">%USERPROFILE%\.cargo &amp; .rustup</span>
+<span class="text-dim-steel">──</span>
+<span class="px-2 py-0.5 rounded bg-precision-emerald/10 border border-precision-emerald/30 text-primary">NTFS Junction → D:\DevClean-Migrated\rust_toolchain</span>
+</div>
+<button class="px-3 py-1.5 rounded-lg bg-precision-emerald text-on-primary-fixed font-ui-label text-ui-label font-semibold hover:bg-primary transition-all duration-150 active:translate-y-px shrink-0" type="button">
+            无损搬家
+          </button>
+</div>
+</div>
+<!-- Conduit Node 4: Cursor AI Workspace (Locked by Process) -->
+<div class="bg-graphite-surface/70 border border-thermal-amber/25 rounded-xl p-4 flex flex-col gap-3">
+<div class="flex items-start justify-between gap-3">
+<div class="flex items-center gap-2.5 flex-wrap">
+<span class="w-2 h-2 rounded-full bg-thermal-amber shrink-0"></span>
+<span class="font-body-md text-body-md font-medium text-crisp-titanium">Cursor AI 工作区存储</span>
+<span class="px-2 py-0.5 rounded bg-thermal-amber/15 border border-thermal-amber/30 font-telemetry-num text-[11px] text-thermal-amber">Cursor.exe 运行中</span>
+</div>
+<span class="font-telemetry-num text-telemetry-num text-cool-ash tabular-nums font-semibold shrink-0">18.9 GB</span>
+</div>
+<!-- Conduit Path Visualization -->
+<div class="flex flex-wrap items-center justify-between gap-3 pt-1">
+<div class="flex flex-wrap items-center gap-2 font-telemetry-num text-[11px] tabular-nums">
+<span class="px-2 py-0.5 rounded bg-obsidian-canvas border border-hairline-grid text-dim-steel">%APPDATA%\Cursor\User\workspaceStorage</span>
+</div>
+<button class="px-3 py-1.5 rounded-lg bg-obsidian-canvas border border-hairline-grid text-dim-steel font-ui-label text-ui-label cursor-not-allowed shrink-0" disabled="" title="检测到 Cursor.exe 正在占用文件句柄，已自动安全锁定以防损坏" type="button">
+            进程占用已锁定
+          </button>
+</div>
+</div>
+</div>
+<!-- Bottom Conduit Footer -->
+<div class="flex items-center justify-between pt-2 border-t border-hairline-grid font-telemetry-num text-[11px] text-dim-steel tabular-nums">
+<span>规则库 v2.4.1 · 零数据丢失保障</span>
+<span>4 项核心重资产</span>
+</div>
+</section>
+</main>
+<script>
+  // Full Scan Button Telemetry Progress Simulation
+  const scanBtn = document.getElementById('btn-full-scan');
+  const scanBar = document.getElementById('scan-progress-bar');
+  const probeStatus = document.getElementById('probe-status-text');
+
+  scanBtn.addEventListener('click', () => {
+    if (!scanBar.classList.contains('hidden')) return;
+    scanBar.classList.remove('hidden');
+    probeStatus.textContent = '正在执行全盘只读探测...';
+    scanBtn.disabled = true;
+    scanBtn.classList.add('opacity-75');
+
+    setTimeout(() => {
+      scanBar.classList.add('hidden');
+      probeStatus.textContent = '只读探测中';
+      scanBtn.disabled = false;
+      scanBtn.classList.remove('opacity-75');
+    }, 2200);
+  });
+
+  // Ctrl+K / Cmd+K visual feedback
+  const cmdTrigger = document.getElementById('cmd-palette-trigger');
+  window.addEventListener('keydown', (e) => {
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
+      e.preventDefault();
+      cmdTrigger.focus();
+      cmdTrigger.classList.add('border-precision-emerald');
+      setTimeout(() => cmdTrigger.classList.remove('border-precision-emerald'), 600);
+    }
+  });
+</script>
+</body></html>

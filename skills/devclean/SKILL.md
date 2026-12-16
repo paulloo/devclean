@@ -37,13 +37,16 @@ Available read-only MCP tools:
 - `devclean_list_ai_bloat` — Focused view of AI Agents (Claude Code, Codex, Gemini CLI, MCP/npx, Cursor, Windsurf, Trae) and local models (Hugging Face, ModelScope, PyTorch, Triton, Whisper).
 - `devclean_inspect_projects` — Projects and linked Git worktrees (`worktrees_only: true` to focus on orphan coding-agent worktrees).
 - `devclean_probe_environments` — WSL2 `ext4.vhdx` physical footprint and `docker system df` breakdown.
+- `devclean_inspect_migration` — Live fixed drive capacities (`C:` / `D:`) and heavy developer/AI assets eligible for lossless NTFS Directory Junction migration (HuggingFace, Ollama, pnpm, Cargo, Rustup, Android SDK, VS Code/Cursor).
 
 ### 2. Via CLI (Fallback when MCP is not attached)
 
 ```bash
 devclean scan --json
+devclean migrate list --json
 devclean env --json
 devclean projects --worktrees-only
+devclean report
 devclean rules
 ```
 

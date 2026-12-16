@@ -179,6 +179,15 @@ pub fn tool_definitions() -> Value {
                 "type": "object",
                 "properties": {}
             }
+        },
+        {
+            "name": "devclean_inspect_migration",
+            "description": "Read-only inspection of fixed local drives (C:/D: free/total space) and heavy developer/AI assets eligible for lossless NTFS Directory Junction migration (HuggingFace, Ollama, pnpm, Cargo, Rustup, Android SDK, VS Code/Cursor). Never moves or modifies files.",
+            "annotations": { "readOnlyHint": true, "destructiveHint": false },
+            "inputSchema": {
+                "type": "object",
+                "properties": {}
+            }
         }
     ])
 }
@@ -194,6 +203,7 @@ fn handle_tool_call(service: &AppService, id: Value, params: &Value) -> JsonRpcR
         "devclean_list_ai_bloat" => call_list_ai_bloat(service),
         "devclean_inspect_projects" => call_inspect_projects(service, &args),
         "devclean_probe_environments" => call_probe_environments(service),
+        "devclean_inspect_migration" => call_inspect_migration(service),
         _ => return JsonRpcResponse::err(id, -32602, format!("unknown tool: {name}")),
     };
 
@@ -318,6 +328,19 @@ fn call_probe_environments(service: &AppService) -> std::result::Result<Value, S
     }))
 }
 
+fn call_inspect_migration(service: &AppService) -> std::result::Result<Value, String> {
+    let overview = service.migration_overview();
+    Ok(json!({
+        "read_only": true,
+        "drives": overview.drives,
+        "recommended_target_drive": overview.recommended_target_drive,
+        "total_migratable_bytes": overview.total_migratable_bytes,
+        "total_migrated_bytes": overview.total_migrated_bytes,
+        "assets": overview.assets,
+        "next_step_hint": "To losslessly migrate an asset via NTFS Directory Junction, ask the user to confirm and run `devclean migrate run <asset_id> --to <drive>` or use the DevClean desktop cockpit."
+    }))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -350,7 +373,7 @@ mod tests {
         )
         .expect("tools/list response");
         let list = tools["result"]["tools"].as_array().unwrap();
-        assert_eq!(list.len(), 4);
+        assert_eq!(list.len(), 5);
         assert!(list.iter().all(|t| t["annotations"]["readOnlyHint"] == true));
         assert!(list.iter().all(|t| t["annotations"]["destructiveHint"] == false));
     }

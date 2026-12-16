@@ -1,0 +1,44 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="320" height="80" viewBox="0 0 320 80" fill="none">
+  <title>DevClean Wordmark</title>
+  <!-- Icon -->
+  <g transform="translate(8, 8)">
+    <rect x="2" y="2" width="60" height="60" rx="14" fill="#0B0D10"/>
+    <rect x="2.75" y="2.75" width="58.5" height="58.5" rx="13.25" stroke="#FFFFFF" stroke-opacity="0.12" stroke-width="1.5"/>
+    <circle cx="31" cy="32" r="21" stroke="#FFFFFF" stroke-opacity="0.05" stroke-width="1"/>
+    <path
+      d="M19 18V46H31A14 14 0 0 0 45 32"
+      stroke="#F4F6F8"
+      stroke-width="5.5"
+      stroke-linecap="round"
+      stroke-linejoin="round"
+    />
+    <path
+      d="M34.2 16.1A14 14 0 0 1 45.4 23.4"
+      stroke="#10B981"
+      stroke-width="5.5"
+      stroke-linecap="round"
+    />
+    <circle cx="31" cy="32" r="3.4" fill="#10B981"/>
+  </g>
+
+  <!-- Wordmark -->
+  <text
+    x="88"
+    y="47"
+    fill="#F4F6F8"
+    font-family="'Space Grotesk', 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif"
+    font-size="30"
+    font-weight="600"
+    letter-spacing="-0.03em"
+  >Dev<tspan fill="#10B981">Clean</tspan></text>
+
+  <!-- Subtitle -->
+  <text
+    x="89"
+    y="63"
+    fill="#8B95A5"
+    font-family="'JetBrains Mono', 'Cascadia Code', ui-monospace, monospace"
+    font-size="10.5"
+    letter-spacing="0.06em"
+  >SAFE DISK GOVERNANCE</text>
+</svg>

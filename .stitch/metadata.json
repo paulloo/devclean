@@ -1,0 +1,21 @@
+{
+  "projectId": "1057003606483493295",
+  "title": "DevClean — High-Tech Disk Governance Cockpit",
+  "designSystem": {
+    "assetId": "assets/cd7c2f46559e4c6bb03be1affc9aeaa5",
+    "name": "DevClean — High-Tech Precision Disk Governance Cockpit",
+    "colorMode": "DARK",
+    "primaryColor": "#10B981",
+    "surface": "#0B0D10",
+    "fonts": ["Space Grotesk", "Plus Jakarta Sans", "JetBrains Mono"]
+  },
+  "screens": [
+    {
+      "id": "6c1a59f6a4a140c4ab32c6046f270932",
+      "slug": "command-hub",
+      "title": "DevClean · 空间中枢",
+      "deviceType": "DESKTOP",
+      "htmlFile": ".stitch/designs/command-hub.html"
+    }
+  ]
+}

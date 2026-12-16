@@ -40,6 +40,12 @@ fn main() {
             commands::mark_retained,
             commands::probe_environments,
             commands::scan_history,
+            commands::drives,
+            commands::migration_overview_cached,
+            commands::migration_overview,
+            commands::migration_manifests,
+            commands::migrate_asset,
+            commands::rollback_migration,
         ])
         .run(tauri::generate_context!())
         .expect("error while running DevClean");

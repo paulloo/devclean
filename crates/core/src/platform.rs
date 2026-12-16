@@ -171,6 +171,7 @@ pub fn ensure_dirs(cfg: &Config) -> Result<()> {
         cfg.batches_dir(),
         cfg.quarantine_dir(),
         cfg.rules_dir(),
+        cfg.migrations_dir(),
     ] {
         fs::create_dir_all(&dir)?;
     }

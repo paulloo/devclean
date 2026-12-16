@@ -25,6 +25,9 @@ pub enum DevcleanError {
     #[error("restore failed: {0}")]
     Restore(String),
 
+    #[error("migration failed: {0}")]
+    Migration(String),
+
     #[error("ruleset error: {0}")]
     Ruleset(String),
 
@@ -49,6 +52,7 @@ impl DevcleanError {
             Self::Cleanup(_) => "CLEANUP_FAILED",
             Self::Manifest(_) => "MANIFEST_ERROR",
             Self::Restore(_) => "RESTORE_FAILED",
+            Self::Migration(_) => "MIGRATION_FAILED",
             Self::Ruleset(_) => "RULESET_ERROR",
             Self::Telemetry(_) => "TELEMETRY_ERROR",
             Self::Io(_) => "IO_ERROR",

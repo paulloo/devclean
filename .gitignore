@@ -7,3 +7,6 @@ apps/desktop/icons/*.png
 apps/desktop/gen/
 .DS_Store
 Thumbs.db
+video
+apps/ui/node_modules/
+apps/ui/dist/

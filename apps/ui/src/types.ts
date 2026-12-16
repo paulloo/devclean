@@ -1,0 +1,159 @@
+export type TabId = 'hub' | 'migrate' | 'clean' | 'projects' | 'audit';
+
+export interface AppStatus {
+  app_version: string;
+  ruleset_version: string;
+  platform: string;
+  include_artifacts: boolean;
+  project_roots: string[];
+  excluded_paths: string[];
+}
+
+export interface DriveInfo {
+  letter: string;
+  root: string;
+  total_bytes: number;
+  free_bytes: number;
+  used_bytes: number;
+  used_percent: number;
+  is_system: boolean;
+}
+
+export type MigrationCategory = 'ai_models' | 'package_store' | 'sdk_and_ide';
+export type MigrationStatus = 'ready' | 'migrated' | 'locked' | 'missing';
+
+export interface MigrationAsset {
+  id: string;
+  name: string;
+  category: MigrationCategory;
+  description: string;
+  source_path: string;
+  display_path: string;
+  env_hint: string | null;
+  size_bytes: number;
+  file_count: number;
+  status: MigrationStatus;
+  is_junction: boolean;
+  target_path: string | null;
+  locking_processes: string[];
+  migration_id: string | null;
+}
+
+export interface MigrationOverview {
+  drives: DriveInfo[];
+  assets: MigrationAsset[];
+  total_migratable_bytes: number;
+  total_migrated_bytes: number;
+  recommended_target_drive: string | null;
+}
+
+export interface MigrationManifest {
+  id: string;
+  asset_id: string;
+  asset_name: string;
+  source_path: string;
+  target_path: string;
+  bytes_migrated: number;
+  files_migrated: number;
+  created_at: string;
+  state: string;
+  sha256: string;
+}
+
+export interface MigrationProgress {
+  asset_id: string;
+  phase: string;
+  files_done: number;
+  files_total: number;
+  bytes_done: number;
+  bytes_total: number;
+  current_item: string;
+}
+
+export interface ScanCandidate {
+  id: string;
+  rule_id: string;
+  tool: string;
+  level: 'L1' | 'L2' | 'L3';
+  path: string;
+  size_logical: number;
+  size_physical: number;
+  locked?: boolean;
+  blocked_reason?: string | null;
+  rebuild_hint?: string;
+}
+
+export interface ScanReport {
+  ruleset_version: string;
+  candidates: ScanCandidate[];
+  totals: {
+    candidate_count: number;
+    size_logical: number;
+    expected_release: number;
+  };
+  warnings: unknown[];
+}
+
+export interface CleanBatch {
+  id: string;
+  status: string;
+  created_at?: string;
+  total_bytes?: number;
+  items?: unknown[];
+}
+
+export interface HistoryTrend {
+  snapshots: Array<{
+    ts: string;
+    expected_release: number;
+    size_logical: number;
+    candidate_count: number;
+  }>;
+  delta_bytes: number;
+  fastest_growing_category: string | null;
+  fastest_growing_delta: number;
+}
+
+export interface EnvironmentReport {
+  wsl: {
+    total_bytes: number;
+    note: string;
+    distros: Array<{ name: string; vhdx_path: string; size_bytes: number }>;
+  };
+  docker: {
+    total_bytes: number;
+    reclaimable_bytes: number;
+    note: string;
+    items: Array<{
+      kind: string;
+      total_count: number;
+      size_text: string;
+      reclaimable_text: string;
+    }>;
+  };
+}
+
+export interface ProjectItem {
+  name: string;
+  path: string;
+  size_bytes: number;
+  branch?: string | null;
+  is_worktree: boolean;
+  suggestion: string;
+}
+
+export interface ProjectScanResult {
+  projects: ProjectItem[];
+}
+
+export interface RuleEntry {
+  id: string;
+  tool: string;
+  level: 'L1' | 'L2' | 'L3';
+  protected: boolean;
+}
+
+export interface RulePackage {
+  version: string;
+  rules: RuleEntry[];
+}

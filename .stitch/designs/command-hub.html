@@ -1,0 +1,519 @@
+<!DOCTYPE html>
+
+<html class="dark" lang="zh-CN"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>DevClean — 空间中枢</title>
+<link href="https://fonts.googleapis.com" rel="preconnect"/>
+<link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/>
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&amp;family=Plus+Jakarta+Sans:wght@400;500;600;700&amp;family=Space+Grotesk:wght@500;600;700&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<script id="tailwind-config">
+    tailwind.config = {
+      darkMode: "class",
+      theme: {
+        extend: {
+          "colors": {
+            "surface-container-low": "#1a1c1f",
+            "on-primary-container": "#00422b",
+            "error-container": "#93000a",
+            "secondary-fixed": "#ffdcc3",
+            "surface-bright": "#37393d",
+            "tertiary": "#ffb3af",
+            "precision-emerald": "#10B981",
+            "tertiary-fixed": "#ffdad7",
+            "primary-container": "#10b981",
+            "dim-steel": "#555F70",
+            "on-tertiary-container": "#711419",
+            "secondary": "#ffb77d",
+            "hairline-active": "rgba(255, 255, 255, 0.16)",
+            "inverse-on-surface": "#2f3034",
+            "secondary-container": "#d97707",
+            "surface-dim": "#111317",
+            "on-secondary-container": "#432100",
+            "surface-container-highest": "#333538",
+            "on-secondary-fixed-variant": "#6e3900",
+            "on-surface-variant": "#bbcabf",
+            "cool-ash": "#8B95A5",
+            "background": "#111317",
+            "surface-variant": "#333538",
+            "on-tertiary": "#650911",
+            "on-primary-fixed": "#002113",
+            "on-primary-fixed-variant": "#005236",
+            "surface": "#111317",
+            "slate-panel": "#181D25",
+            "primary": "#4edea3",
+            "on-tertiary-fixed": "#410005",
+            "surface-container": "#1e2023",
+            "surface-container-lowest": "#0c0e11",
+            "crisp-titanium": "#F4F6F8",
+            "surface-container-high": "#282a2d",
+            "graphite-surface": "#12161C",
+            "on-secondary": "#4d2600",
+            "on-surface": "#e2e2e6",
+            "surface-tint": "#4edea3",
+            "on-tertiary-fixed-variant": "#842225",
+            "on-secondary-fixed": "#2f1500",
+            "tertiary-container": "#fc7c78",
+            "thermal-amber": "#D97706",
+            "on-primary": "#003824",
+            "primary-fixed": "#6ffbbe",
+            "obsidian-canvas": "#0B0D10",
+            "outline": "#86948a",
+            "inverse-primary": "#006c49",
+            "inverse-surface": "#e2e2e6",
+            "signal-crimson": "#DC2626",
+            "on-background": "#e2e2e6",
+            "tertiary-fixed-dim": "#ffb3af",
+            "error": "#ffb4ab",
+            "on-error-container": "#ffdad6",
+            "outline-variant": "#3c4a42",
+            "hairline-grid": "rgba(255, 255, 255, 0.08)",
+            "on-error": "#690005",
+            "primary-fixed-dim": "#4edea3",
+            "secondary-fixed-dim": "#ffb77d"
+          },
+          "borderRadius": {
+            "DEFAULT": "0.125rem",
+            "lg": "0.25rem",
+            "xl": "0.5rem",
+            "full": "0.75rem"
+          },
+          "spacing": {
+            "space-md": "1rem",
+            "space-sm": "0.5rem",
+            "space-xs": "0.25rem",
+            "gutter": "1rem",
+            "margin": "1.5rem",
+            "space-xl": "2rem",
+            "space-lg": "1.5rem"
+          },
+          "fontFamily": {
+            "headline-lg": ["\"Space Grotesk, sans-serif\""],
+            "headline-md": ["\"Space Grotesk, sans-serif\""],
+            "body-md": ["\"Plus Jakarta Sans, sans-serif\""],
+            "telemetry-num": ["\"JetBrains Mono, monospace\""],
+            "headline-sm": ["\"Space Grotesk, sans-serif\""],
+            "ui-label": ["\"Plus Jakarta Sans, sans-serif\""],
+            "body-sm": ["\"Plus Jakarta Sans, sans-serif\""],
+            "telemetry-lg": ["\"JetBrains Mono, monospace\""]
+          },
+          "fontSize": {
+            "headline-lg": ["28px", { "lineHeight": "36px", "letterSpacing": "-0.025em", "fontWeight": "600" }],
+            "headline-md": ["20px", { "lineHeight": "28px", "letterSpacing": "-0.025em", "fontWeight": "600" }],
+            "body-md": ["14px", { "lineHeight": "20px", "fontWeight": "400" }],
+            "telemetry-num": ["13px", { "lineHeight": "18px", "fontWeight": "500" }],
+            "headline-sm": ["16px", { "lineHeight": "24px", "letterSpacing": "-0.025em", "fontWeight": "500" }],
+            "ui-label": ["12px", { "lineHeight": "16px", "letterSpacing": "0.02em", "fontWeight": "500" }],
+            "body-sm": ["13px", { "lineHeight": "18px", "fontWeight": "400" }],
+            "telemetry-lg": ["24px", { "lineHeight": "32px", "fontWeight": "600" }]
+          }
+        }
+      }
+    }
+  </script>
+<style>
+    .tabular-nums {
+      font-variant-numeric: tabular-nums;
+    }
+    .material-symbols-outlined {
+      font-variation-settings: 'FILL' 0, 'wght' 300, 'GRAD' 0, 'opsz' 20;
+      font-size: 18px;
+      line-height: 1;
+      user-select: none;
+    }
+    @keyframes pulse-dot {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50% { opacity: 0.45; transform: scale(0.88); }
+    }
+    .animate-pulse-dot {
+      animation: pulse-dot 2.2s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+    }
+    @keyframes scan-progress {
+      0% { transform: translateX(-100%); }
+      100% { transform: translateX(400%); }
+    }
+    .animate-scan-bar {
+      animation: scan-progress 1.4s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+    }
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #0B0D10;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: rgba(255, 255, 255, 0.12);
+      border-radius: 3px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: rgba(255, 255, 255, 0.22);
+    }
+  </style>
+</head>
+<body class="bg-obsidian-canvas text-crisp-titanium font-body-md text-body-md antialiased selection:bg-precision-emerald/25 selection:text-primary overflow-x-hidden">
+<!-- Top Telemetry Scan Progress Bar (Hidden by default, shown during scan) -->
+<div class="fixed top-0 left-52 right-0 h-0.5 bg-obsidian-canvas z-50 hidden overflow-hidden" id="scan-progress-bar">
+<div class="h-full w-1/4 bg-precision-emerald animate-scan-bar"></div>
+</div>
+<!-- 1. Slim Left Navigation Rail (208px) -->
+<aside class="bg-graphite-surface dark:bg-graphite-surface fixed left-0 top-0 h-screen w-52 border-r border-hairline-grid dark:border-hairline-grid flex flex-col justify-between py-space-lg px-space-md z-40">
+<div class="flex flex-col gap-space-lg">
+<!-- Brand Header -->
+<div class="flex items-center gap-2.5 px-1">
+<div aria-label="DevClean 几何徽标" class="w-7 h-7 rounded-lg bg-slate-panel border border-hairline-grid flex items-center justify-center shrink-0">
+<svg fill="none" height="16" viewbox="0 0 16 16" width="16" xmlns="http://www.w3.org/2000/svg">
+<rect height="12" rx="2" stroke="#10B981" stroke-width="1.5" width="12" x="2" y="2"></rect>
+<path d="M5 6.5H11M5 9.5H8.5" stroke="#F4F6F8" stroke-linecap="round" stroke-width="1.5"></path>
+</svg>
+</div>
+<div class="flex flex-col">
+<span class="font-headline-md text-headline-md font-semibold text-crisp-titanium dark:text-crisp-titanium leading-none">DevClean</span>
+<span class="font-telemetry-num text-[10px] text-cool-ash mt-1 tracking-tight">SHA-256 校验 · 可回滚</span>
+</div>
+</div>
+<!-- Navigation Links -->
+<nav aria-label="主导航" class="flex flex-col gap-1 mt-1">
+<a class="flex items-center gap-2.5 py-2 pr-2 rounded-lg text-primary dark:text-primary border-l-2 border-primary dark:border-primary pl-3 bg-slate-panel/60 font-ui-label text-ui-label transition-all duration-150 active:translate-y-px" href="#">
+<span class="material-symbols-outlined" data-icon="dashboard">dashboard</span>
+<span>空间中枢</span>
+</a>
+<a class="flex items-center gap-2.5 py-2 pr-2 rounded-lg text-cool-ash dark:text-cool-ash pl-3 hover:text-crisp-titanium dark:hover:text-crisp-titanium hover:bg-slate-panel dark:hover:bg-slate-panel font-ui-label text-ui-label transition-all duration-150 active:translate-y-px" href="#">
+<span class="material-symbols-outlined" data-icon="drive_file_move">drive_file_move</span>
+<span>无损搬家</span>
+</a>
+<a class="flex items-center gap-2.5 py-2 pr-2 rounded-lg text-cool-ash dark:text-cool-ash pl-3 hover:text-crisp-titanium dark:hover:text-crisp-titanium hover:bg-slate-panel dark:hover:bg-slate-panel font-ui-label text-ui-label transition-all duration-150 active:translate-y-px" href="#">
+<span class="material-symbols-outlined" data-icon="cleaning_services">cleaning_services</span>
+<span>极速清理</span>
+</a>
+<a class="flex items-center gap-2.5 py-2 pr-2 rounded-lg text-cool-ash dark:text-cool-ash pl-3 hover:text-crisp-titanium dark:hover:text-crisp-titanium hover:bg-slate-panel dark:hover:bg-slate-panel font-ui-label text-ui-label transition-all duration-150 active:translate-y-px" href="#">
+<span class="material-symbols-outlined" data-icon="terminal">terminal</span>
+<span>项目与环境</span>
+</a>
+<a class="flex items-center gap-2.5 py-2 pr-2 rounded-lg text-cool-ash dark:text-cool-ash pl-3 hover:text-crisp-titanium dark:hover:text-crisp-titanium hover:bg-slate-panel dark:hover:bg-slate-panel font-ui-label text-ui-label transition-all duration-150 active:translate-y-px" href="#">
+<span class="material-symbols-outlined" data-icon="history">history</span>
+<span>审计与回滚</span>
+</a>
+</nav>
+</div>
+<!-- Footer Ruleset Version -->
+<div class="pt-space-md border-t border-hairline-grid">
+<div class="flex items-center gap-2 px-2 py-1.5 rounded-lg bg-slate-panel/50 border border-hairline-grid text-cool-ash">
+<span class="material-symbols-outlined text-precision-emerald" data-icon="verified_user">verified_user</span>
+<span class="font-telemetry-num text-[11px] tabular-nums text-cool-ash">规则库 v2.4.1</span>
+</div>
+</div>
+</aside>
+<!-- Main Workspace Wrapper -->
+<div class="ml-52 min-h-screen flex flex-col bg-obsidian-canvas">
+<!-- 2. Top Command Header -->
+<header class="bg-obsidian-canvas dark:bg-obsidian-canvas border-b border-hairline-grid dark:border-hairline-grid sticky top-0 z-30">
+<div class="flex justify-between items-center w-full px-space-lg py-space-md max-w-7xl mx-auto">
+<div class="flex items-center gap-3">
+<h1 class="font-headline-md text-headline-md font-semibold text-crisp-titanium dark:text-crisp-titanium">空间中枢</h1>
+</div>
+<div class="flex items-center gap-3">
+<div class="flex items-center gap-2 px-3 py-1.5 rounded-full bg-graphite-surface border border-hairline-grid">
+<span class="w-2 h-2 rounded-full bg-precision-emerald animate-pulse-dot"></span>
+<span class="font-ui-label text-ui-label text-cool-ash" id="probe-status-text">就绪 · 只读探测</span>
+</div>
+<button class="px-4 py-1.5 rounded-xl bg-precision-emerald text-on-primary-fixed font-ui-label text-ui-label font-semibold hover:bg-primary transition-all duration-150 active:translate-y-px flex items-center gap-1.5" id="btn-full-scan" type="button">
+<svg fill="none" height="14" viewbox="0 0 16 16" width="14" xmlns="http://www.w3.org/2000/svg">
+<path d="M2.5 5V3.5C2.5 2.94772 2.94772 2.5 3.5 2.5H5M11 2.5H12.5C13.0523 2.5 13.5 2.94772 13.5 3.5V5M13.5 11V12.5C13.5 13.0523 13.0523 13.5 12.5 13.5H11M5 13.5H3.5C2.94772 13.5 2.5 13.0523 2.5 12.5V11" stroke="currentColor" stroke-linecap="round" stroke-width="1.5"></path>
+<path d="M4 8H12" stroke="currentColor" stroke-linecap="round" stroke-width="1.5"></path>
+</svg>
+<span>全盘扫描</span>
+</button>
+</div>
+</div>
+</header>
+<!-- Main Telemetry Viewport -->
+<main class="flex-1 w-full max-w-7xl mx-auto px-space-lg py-space-lg flex flex-col gap-space-lg">
+<!-- 3. Asymmetric Telemetry Hero Strip (1.4fr / 1fr) -->
+<section class="grid grid-cols-1 lg:grid-cols-[1.4fr_1fr] gap-space-md">
+<!-- Left Panel: Multi-Drive Real-Time Telemetry -->
+<div class="bg-graphite-surface border border-hairline-grid rounded-xl p-space-lg flex flex-col justify-between gap-space-md">
+<div class="flex items-center justify-between">
+<span class="font-headline-sm text-headline-sm text-crisp-titanium">多盘实时遥测</span>
+<span class="font-telemetry-num text-[11px] text-dim-steel tabular-nums">NVMe PCIe 4.0 · 2 物理卷</span>
+</div>
+<div class="flex flex-col gap-5">
+<!-- Drive C: -->
+<div class="flex flex-col gap-2">
+<div class="flex items-center justify-between">
+<div class="flex items-center gap-2">
+<span class="font-telemetry-num text-telemetry-num font-semibold text-crisp-titanium tabular-nums">C:</span>
+<span class="px-1.5 py-0.5 rounded bg-slate-panel border border-hairline-grid font-telemetry-num text-[10px] text-cool-ash tracking-wider">SYS</span>
+<span class="font-body-sm text-body-sm text-cool-ash">系统与默认用户目录</span>
+</div>
+<div class="flex items-center gap-2 font-telemetry-num text-telemetry-num tabular-nums">
+<span class="text-crisp-titanium">428.6 GB</span>
+<span class="text-dim-steel">/</span>
+<span class="text-cool-ash">512.0 GB</span>
+<span class="text-thermal-amber ml-1">可用 83.4 GB (83.7%)</span>
+</div>
+</div>
+<div class="w-full h-2.5 bg-slate-panel rounded-lg overflow-hidden flex border border-hairline-grid">
+<div class="h-full bg-thermal-amber transition-all duration-500" style="width: 66.8%;" title="系统与常规应用"></div>
+<div class="h-full bg-precision-emerald transition-all duration-500" style="width: 16.9%;" title="可无损迁出重资产"></div>
+</div>
+</div>
+<!-- Drive D: -->
+<div class="flex flex-col gap-2">
+<div class="flex items-center justify-between">
+<div class="flex items-center gap-2">
+<span class="font-telemetry-num text-telemetry-num font-semibold text-crisp-titanium tabular-nums">D:</span>
+<span class="px-1.5 py-0.5 rounded bg-precision-emerald/15 border border-precision-emerald/30 font-telemetry-num text-[10px] text-primary tracking-wider">推荐目标盘</span>
+<span class="font-body-sm text-body-sm text-cool-ash">高速扩展数据卷</span>
+</div>
+<div class="flex items-center gap-2 font-telemetry-num text-telemetry-num tabular-nums">
+<span class="text-crisp-titanium">312.4 GB</span>
+<span class="text-dim-steel">/</span>
+<span class="text-cool-ash">1.00 TB</span>
+<span class="text-primary ml-1">可用 687.6 GB</span>
+</div>
+</div>
+<div class="w-full h-2.5 bg-slate-panel rounded-lg overflow-hidden flex border border-hairline-grid">
+<div class="h-full bg-cool-ash/50 transition-all duration-500" style="width: 31.2%;" title="已用空间"></div>
+</div>
+</div>
+</div>
+</div>
+<!-- Right Panel: Reclaimable Space Summary -->
+<div class="bg-graphite-surface border border-hairline-grid rounded-xl p-space-lg flex flex-col justify-between gap-space-md">
+<div class="flex items-center justify-between">
+<span class="font-headline-sm text-headline-sm text-crisp-titanium">可释放空间汇总</span>
+<span class="font-telemetry-num text-[11px] text-primary tabular-nums">零数据丢失保障</span>
+</div>
+<div class="flex items-baseline gap-2">
+<span class="font-telemetry-lg text-[36px] leading-none font-semibold text-crisp-titanium tabular-nums tracking-tight">118.4</span>
+<span class="font-telemetry-num text-headline-sm text-cool-ash">GB</span>
+</div>
+<div class="grid grid-cols-2 gap-2">
+<button class="flex flex-col items-start p-2.5 rounded-lg bg-slate-panel border border-hairline-grid hover:border-hairline-active transition-colors text-left" type="button">
+<span class="font-ui-label text-[11px] text-cool-ash">可无损搬家</span>
+<span class="font-telemetry-num text-telemetry-num text-primary font-semibold tabular-nums mt-0.5">86.2 GB</span>
+</button>
+<button class="flex flex-col items-start p-2.5 rounded-lg bg-slate-panel border border-hairline-grid hover:border-hairline-active transition-colors text-left" type="button">
+<span class="font-ui-label text-[11px] text-cool-ash">可一键清理</span>
+<span class="font-telemetry-num text-telemetry-num text-crisp-titanium font-semibold tabular-nums mt-0.5">32.2 GB</span>
+</button>
+</div>
+<button class="w-full py-2 px-3 rounded-xl bg-slate-panel border border-hairline-grid hover:border-hairline-active text-crisp-titanium font-ui-label text-ui-label flex items-center justify-center gap-2 transition-all duration-150 active:translate-y-px" type="button">
+<span>进入无损搬家</span>
+<svg fill="none" height="14" viewbox="0 0 16 16" width="14" xmlns="http://www.w3.org/2000/svg">
+<path d="M3.5 8H12.5M12.5 8L8.5 4M12.5 8L8.5 12" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5"></path>
+</svg>
+</button>
+</div>
+</section>
+<!-- 4. Interactive Space Allocation Bar -->
+<section class="bg-graphite-surface border border-hairline-grid rounded-xl p-space-lg flex flex-col gap-space-md">
+<div class="flex items-center justify-between">
+<span class="font-headline-sm text-headline-sm text-crisp-titanium">C 盘空间分布透视</span>
+<span class="font-telemetry-num text-[11px] text-cool-ash tabular-nums" id="allocation-filter-status">总计已分析 428.6 GB · 点击图例筛选</span>
+</div>
+<!-- Full-width Segmented Proportional Bar -->
+<div class="w-full h-3.5 bg-slate-panel rounded-lg overflow-hidden flex gap-px border border-hairline-grid" id="allocation-bar">
+<button class="allocation-segment h-full bg-precision-emerald hover:opacity-90 transition-opacity" data-category="ai" style="width: 28%;" title="AI 模型与缓存: 120.0 GB" type="button"></button>
+<button class="allocation-segment h-full bg-primary/70 hover:opacity-90 transition-opacity" data-category="pkg" style="width: 19%;" title="包管理器仓库: 81.4 GB" type="button"></button>
+<button class="allocation-segment h-full bg-thermal-amber hover:opacity-90 transition-opacity" data-category="build" style="width: 16%;" title="项目构建产物: 68.6 GB" type="button"></button>
+<button class="allocation-segment h-full bg-cool-ash hover:opacity-90 transition-opacity" data-category="ide" style="width: 14%;" title="IDE 工作区: 60.0 GB" type="button"></button>
+<button class="allocation-segment h-full bg-dim-steel hover:opacity-90 transition-opacity" data-category="wsl" style="width: 23%;" title="WSL2 / Docker: 98.6 GB" type="button"></button>
+</div>
+<!-- Clickable Legend Items -->
+<div class="flex flex-wrap items-center gap-3 pt-1">
+<button class="legend-btn flex items-center gap-2 px-2.5 py-1 rounded-lg bg-slate-panel/70 border border-hairline-grid hover:border-hairline-active transition-all" data-category="ai" type="button">
+<span class="w-2 h-2 rounded-full bg-precision-emerald"></span>
+<span class="font-ui-label text-ui-label text-crisp-titanium">AI 模型与缓存</span>
+<span class="font-telemetry-num text-[12px] text-cool-ash tabular-nums">120.0 GB</span>
+</button>
+<button class="legend-btn flex items-center gap-2 px-2.5 py-1 rounded-lg bg-slate-panel/70 border border-hairline-grid hover:border-hairline-active transition-all" data-category="pkg" type="button">
+<span class="w-2 h-2 rounded-full bg-primary/70"></span>
+<span class="font-ui-label text-ui-label text-crisp-titanium">包管理器仓库</span>
+<span class="font-telemetry-num text-[12px] text-cool-ash tabular-nums">81.4 GB</span>
+</button>
+<button class="legend-btn flex items-center gap-2 px-2.5 py-1 rounded-lg bg-slate-panel/70 border border-hairline-grid hover:border-hairline-active transition-all" data-category="build" type="button">
+<span class="w-2 h-2 rounded-full bg-thermal-amber"></span>
+<span class="font-ui-label text-ui-label text-crisp-titanium">项目构建产物</span>
+<span class="font-telemetry-num text-[12px] text-cool-ash tabular-nums">68.6 GB</span>
+</button>
+<button class="legend-btn flex items-center gap-2 px-2.5 py-1 rounded-lg bg-slate-panel/70 border border-hairline-grid hover:border-hairline-active transition-all" data-category="ide" type="button">
+<span class="w-2 h-2 rounded-full bg-cool-ash"></span>
+<span class="font-ui-label text-ui-label text-crisp-titanium">IDE 工作区</span>
+<span class="font-telemetry-num text-[12px] text-cool-ash tabular-nums">60.0 GB</span>
+</button>
+<button class="legend-btn flex items-center gap-2 px-2.5 py-1 rounded-lg bg-slate-panel/70 border border-hairline-grid hover:border-hairline-active transition-all" data-category="wsl" type="button">
+<span class="w-2 h-2 rounded-full bg-dim-steel"></span>
+<span class="font-ui-label text-ui-label text-crisp-titanium">WSL2 / Docker</span>
+<span class="font-telemetry-num text-[12px] text-cool-ash tabular-nums">98.6 GB</span>
+</button>
+</div>
+</section>
+<!-- 5. Lossless Migration Pipeline Preview -->
+<section class="bg-graphite-surface border border-hairline-grid rounded-xl overflow-hidden flex flex-col">
+<!-- Section Header -->
+<div class="px-space-lg py-space-md flex flex-wrap items-center justify-between gap-3 border-b border-hairline-grid">
+<div class="flex items-center gap-2.5">
+<h2 class="font-headline-sm text-headline-sm text-crisp-titanium">C 盘重资产无损迁出</h2>
+<span class="font-telemetry-num text-[11px] text-dim-steel tabular-nums">4 项核心资产</span>
+</div>
+<div class="flex items-center gap-2">
+<label class="sr-only" for="target-drive-select">目标盘</label>
+<select class="bg-slate-panel border border-hairline-grid hover:border-hairline-active rounded-lg px-3 py-1.5 font-telemetry-num text-[12px] text-crisp-titanium focus:outline-none focus:border-precision-emerald" id="target-drive-select">
+<option value="D:\DevClean-Migrated">目标盘: D:\DevClean-Migrated</option>
+<option value="E:\DevClean-Migrated">目标盘: E:\DevClean-Migrated</option>
+</select>
+</div>
+</div>
+<!-- 4 Asset Rows -->
+<div class="divide-y divide-hairline-grid">
+<!-- Row 1: HuggingFace -->
+<div class="px-space-lg py-3.5 flex flex-wrap items-center justify-between gap-4 hover:bg-slate-panel/40 transition-colors">
+<div class="flex items-center gap-3 min-w-[260px]">
+<span class="w-2 h-2 rounded-full bg-precision-emerald shrink-0"></span>
+<div class="flex flex-col">
+<span class="font-body-md text-body-md font-medium text-crisp-titanium">HuggingFace 模型与数据集缓存</span>
+<div class="flex flex-wrap items-center gap-2 mt-1">
+<span class="font-telemetry-num text-[12px] text-cool-ash tabular-nums">%USERPROFILE%\.cache\huggingface</span>
+<span class="px-2 py-0.5 rounded bg-slate-panel border border-hairline-grid font-telemetry-num text-[11px] text-primary tabular-nums">NTFS Junction → D:\DevClean-Migrated\hf_cache</span>
+</div>
+</div>
+</div>
+<div class="flex items-center gap-4 ml-auto">
+<span class="font-telemetry-num text-telemetry-num text-crisp-titanium tabular-nums font-semibold">48.2 GB</span>
+<button class="migrate-action-btn px-3 py-1.5 rounded-lg bg-precision-emerald text-on-primary-fixed font-ui-label text-ui-label font-semibold hover:bg-primary transition-all duration-150 active:translate-y-px" type="button">
+                无损搬家
+              </button>
+</div>
+</div>
+<!-- Row 2: Ollama -->
+<div class="px-space-lg py-3.5 flex flex-wrap items-center justify-between gap-4 hover:bg-slate-panel/40 transition-colors">
+<div class="flex items-center gap-3 min-w-[260px]">
+<span class="w-2 h-2 rounded-full bg-primary shrink-0"></span>
+<div class="flex flex-col">
+<div class="flex items-center gap-2">
+<span class="font-body-md text-body-md font-medium text-crisp-titanium">Ollama 本地大模型仓库</span>
+<span class="px-2 py-0.5 rounded bg-precision-emerald/15 border border-precision-emerald/30 font-telemetry-num text-[11px] text-primary">已联接 D:</span>
+</div>
+<div class="flex flex-wrap items-center gap-2 mt-1">
+<span class="font-telemetry-num text-[12px] text-cool-ash tabular-nums">%USERPROFILE%\.ollama\models</span>
+<span class="px-2 py-0.5 rounded bg-slate-panel border border-hairline-grid font-telemetry-num text-[11px] text-cool-ash tabular-nums">NTFS Junction → D:\DevClean-Migrated\ollama</span>
+</div>
+</div>
+</div>
+<div class="flex items-center gap-4 ml-auto">
+<span class="font-telemetry-num text-telemetry-num text-crisp-titanium tabular-nums font-semibold">24.6 GB</span>
+<button class="px-3 py-1.5 rounded-lg bg-transparent border border-hairline-grid hover:border-hairline-active text-crisp-titanium font-ui-label text-ui-label transition-all duration-150 active:translate-y-px" type="button">
+                一键回迁
+              </button>
+</div>
+</div>
+<!-- Row 3: Cargo & Rustup -->
+<div class="px-space-lg py-3.5 flex flex-wrap items-center justify-between gap-4 hover:bg-slate-panel/40 transition-colors">
+<div class="flex items-center gap-3 min-w-[260px]">
+<span class="w-2 h-2 rounded-full bg-primary/70 shrink-0"></span>
+<div class="flex flex-col">
+<span class="font-body-md text-body-md font-medium text-crisp-titanium">Cargo &amp; Rustup 工具链仓库</span>
+<div class="flex flex-wrap items-center gap-2 mt-1">
+<span class="font-telemetry-num text-[12px] text-cool-ash tabular-nums">%USERPROFILE%\.cargo &amp; .rustup</span>
+<span class="px-2 py-0.5 rounded bg-slate-panel border border-hairline-grid font-telemetry-num text-[11px] text-primary tabular-nums">NTFS Junction → D:\DevClean-Migrated\rust_toolchain</span>
+</div>
+</div>
+</div>
+<div class="flex items-center gap-4 ml-auto">
+<span class="font-telemetry-num text-telemetry-num text-crisp-titanium tabular-nums font-semibold">13.4 GB</span>
+<button class="migrate-action-btn px-3 py-1.5 rounded-lg bg-precision-emerald text-on-primary-fixed font-ui-label text-ui-label font-semibold hover:bg-primary transition-all duration-150 active:translate-y-px" type="button">
+                无损搬家
+              </button>
+</div>
+</div>
+<!-- Row 4: Cursor AI Workspace (Locked) -->
+<div class="px-space-lg py-3.5 flex flex-wrap items-center justify-between gap-4 bg-slate-panel/20">
+<div class="flex items-center gap-3 min-w-[260px]">
+<span class="w-2 h-2 rounded-full bg-thermal-amber shrink-0"></span>
+<div class="flex flex-col">
+<div class="flex items-center gap-2">
+<span class="font-body-md text-body-md font-medium text-crisp-titanium">Cursor AI 工作区存储</span>
+<span class="px-2 py-0.5 rounded bg-thermal-amber/15 border border-thermal-amber/30 font-telemetry-num text-[11px] text-thermal-amber">Cursor.exe 运行中</span>
+</div>
+<div class="flex flex-wrap items-center gap-2 mt-1">
+<span class="font-telemetry-num text-[12px] text-dim-steel tabular-nums">%APPDATA%\Cursor\User\workspaceStorage</span>
+</div>
+</div>
+</div>
+<div class="flex items-center gap-4 ml-auto">
+<span class="font-telemetry-num text-telemetry-num text-cool-ash tabular-nums font-semibold">18.9 GB</span>
+<button class="px-3 py-1.5 rounded-lg bg-slate-panel border border-hairline-grid text-dim-steel font-ui-label text-ui-label cursor-not-allowed" disabled="" title="检测到 Cursor.exe 正在占用文件句柄，已自动安全锁定以防损坏" type="button">
+                进程占用已锁定
+              </button>
+</div>
+</div>
+</div>
+</section>
+</main>
+</div>
+<script>
+    // Full Scan Button Telemetry Progress Simulation
+    const scanBtn = document.getElementById('btn-full-scan');
+    const scanBar = document.getElementById('scan-progress-bar');
+    const probeStatus = document.getElementById('probe-status-text');
+
+    scanBtn.addEventListener('click', () => {
+      if (!scanBar.classList.contains('hidden')) return;
+      scanBar.classList.remove('hidden');
+      probeStatus.textContent = '正在执行只读全盘探测...';
+      scanBtn.disabled = true;
+      scanBtn.classList.add('opacity-75');
+
+      setTimeout(() => {
+        scanBar.classList.add('hidden');
+        probeStatus.textContent = '就绪 · 只读探测';
+        scanBtn.disabled = false;
+        scanBtn.classList.remove('opacity-75');
+      }, 2200);
+    });
+
+    // Interactive Space Allocation Legend Filtering
+    const legendBtns = document.querySelectorAll('.legend-btn');
+    const segments = document.querySelectorAll('.allocation-segment');
+    const filterStatus = document.getElementById('allocation-filter-status');
+    let activeCategory = null;
+
+    function updateAllocationFilter(category) {
+      if (activeCategory === category) {
+        activeCategory = null;
+        filterStatus.textContent = '总计已分析 428.6 GB · 点击图例筛选';
+        segments.forEach(s => s.classList.remove('opacity-25'));
+        legendBtns.forEach(b => b.classList.remove('border-precision-emerald'));
+        return;
+      }
+      activeCategory = category;
+      segments.forEach(s => {
+        if (s.dataset.category === category) {
+          s.classList.remove('opacity-25');
+        } else {
+          s.classList.add('opacity-25');
+        }
+      });
+      legendBtns.forEach(b => {
+        if (b.dataset.category === category) {
+          b.classList.add('border-precision-emerald');
+          filterStatus.textContent = '已筛选: ' + b.querySelector('.font-ui-label').textContent + ' (' + b.querySelector('.font-telemetry-num').textContent + ')';
+        } else {
+          b.classList.remove('border-precision-emerald');
+        }
+      });
+    }
+
+    legendBtns.forEach(btn => {
+      btn.addEventListener('click', () => updateAllocationFilter(btn.dataset.category));
+    });
+    segments.forEach(seg => {
+      seg.addEventListener('click', () => updateAllocationFilter(seg.dataset.category));
+    });
+  </script>
+</body></html>

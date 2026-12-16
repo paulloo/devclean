@@ -310,3 +310,102 @@ pub async fn probe_environments(service: State<'_, AppService>) -> CmdResult {
 pub fn scan_history(service: State<'_, AppService>) -> CmdResult {
     wrap(service.scan_history())
 }
+
+#[tauri::command]
+pub fn drives(service: State<'_, AppService>) -> CmdResult {
+    ok(&service.drives())
+}
+
+#[tauri::command]
+pub fn migration_overview_cached(service: State<'_, AppService>) -> CmdResult {
+    ok(&service.migration_overview_cached())
+}
+
+#[tauri::command]
+pub async fn migration_overview(app: AppHandle) -> CmdResult {
+    let overview = tauri::async_runtime::spawn_blocking(move || {
+        let svc = app.state::<AppService>();
+        svc.migration_overview()
+    })
+    .await
+    .map_err(|e| json!({ "code": "MIGRATION_FAILED", "message": e.to_string() }).to_string())?;
+    ok(&overview)
+}
+
+#[tauri::command]
+pub fn migration_manifests(service: State<'_, AppService>) -> CmdResult {
+    ok(&service.migration_manifests())
+}
+
+#[tauri::command]
+pub fn migrate_asset(
+    app: AppHandle,
+    service: State<'_, AppService>,
+    asset_id: String,
+    target_drive: String,
+) -> CmdResult {
+    if !service.try_begin_migration() {
+        return ok(&json!({ "started": false, "reason": "已有搬家任务正在进行中" }));
+    }
+    let app_for_progress = app.clone();
+    tauri::async_runtime::spawn_blocking(move || {
+        let svc = app.state::<AppService>();
+        let progress: devclean_core::migrate::MigrateProgressFn = Arc::new(move |update| {
+            let _ = app_for_progress.emit("migrate://progress", update);
+        });
+        let outcome = svc.migrate_asset(&asset_id, &target_drive, Some(progress));
+        svc.end_migration();
+        match outcome {
+            Ok(manifest) => {
+                let _ = app.emit("migrate://done", &manifest);
+            }
+            Err(err) => {
+                let _ = app.emit(
+                    "migrate://error",
+                    &json!({
+                        "code": err.code(),
+                        "message": err.to_string(),
+                        "retryable": err.retryable(),
+                    }),
+                );
+            }
+        }
+    });
+    ok(&json!({ "started": true }))
+}
+
+#[tauri::command]
+pub fn rollback_migration(
+    app: AppHandle,
+    service: State<'_, AppService>,
+    migration_id: String,
+) -> CmdResult {
+    if !service.try_begin_migration() {
+        return ok(&json!({ "started": false, "reason": "已有搬家任务正在进行中" }));
+    }
+    let app_for_progress = app.clone();
+    tauri::async_runtime::spawn_blocking(move || {
+        let svc = app.state::<AppService>();
+        let progress: devclean_core::migrate::MigrateProgressFn = Arc::new(move |update| {
+            let _ = app_for_progress.emit("migrate://progress", update);
+        });
+        let outcome = svc.rollback_migration(&migration_id, Some(progress));
+        svc.end_migration();
+        match outcome {
+            Ok(manifest) => {
+                let _ = app.emit("migrate://done", &manifest);
+            }
+            Err(err) => {
+                let _ = app.emit(
+                    "migrate://error",
+                    &json!({
+                        "code": err.code(),
+                        "message": err.to_string(),
+                        "retryable": err.retryable(),
+                    }),
+                );
+            }
+        }
+    });
+    ok(&json!({ "started": true }))
+}

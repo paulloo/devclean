@@ -14,6 +14,7 @@ pub mod env_probe;
 pub mod error;
 pub mod history;
 pub mod logging;
+pub mod migrate;
 pub mod model;
 pub mod platform;
 pub mod probe;

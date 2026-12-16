@@ -89,6 +89,32 @@ enum Commands {
         #[arg(long)]
         clear: bool,
     },
+    /// Lossless migration of developer & AI heavy assets via NTFS Directory Junction
+    Migrate {
+        #[command(subcommand)]
+        action: MigrateAction,
+    },
+    /// Generate a privacy-safe, desensitized disk health share card (zero paths or PII)
+    Report,
+}
+
+#[derive(Subcommand)]
+enum MigrateAction {
+    /// Scan fixed drives and heavy developer/AI assets
+    List {
+        #[arg(long)]
+        json: bool,
+    },
+    /// Losslessly migrate an asset by ID to another drive (e.g. --to D:)
+    Run {
+        asset_id: String,
+        #[arg(long)]
+        to: String,
+    },
+    /// Roll back a migrated asset by manifest ID back to its original path
+    Rollback {
+        migration_id: String,
+    },
 }
 
 fn main() -> Result<()> {
@@ -410,6 +436,93 @@ fn main() -> Result<()> {
             } else {
                 println!("{}", serde_json::to_string_pretty(&service.telemetry_status())?);
             }
+        }
+        Commands::Migrate { action } => match action {
+            MigrateAction::List { json } => {
+                let overview = service.migration_overview();
+                if json {
+                    println!("{}", serde_json::to_string_pretty(&overview)?);
+                } else {
+                    println!("=== Drives ===");
+                    for d in &overview.drives {
+                        println!(
+                            "  {}  free {:>8} / total {:>8} ({:>5.1}% used){}",
+                            d.letter,
+                            human(d.free_bytes),
+                            human(d.total_bytes),
+                            d.used_percent,
+                            if d.is_system { " [SYS]" } else { "" }
+                        );
+                    }
+                    println!("=== Developer & AI Heavy Assets ===");
+                    for a in &overview.assets {
+                        println!(
+                            "  [{:<10}] {:<18} {:>9}  {}  {}",
+                            format!("{:?}", a.status),
+                            a.id,
+                            human(a.size_bytes),
+                            a.name,
+                            a.target_path
+                                .as_deref()
+                                .map(|t| format!("-> {t}"))
+                                .unwrap_or_default()
+                        );
+                    }
+                    println!(
+                        "migratable={}  already_migrated={}",
+                        human(overview.total_migratable_bytes),
+                        human(overview.total_migrated_bytes)
+                    );
+                }
+            }
+            MigrateAction::Run { asset_id, to } => {
+                let manifest = service.migrate_asset(&asset_id, &to, None)?;
+                println!(
+                    "migrated {} ({}) -> {} [id={}]",
+                    manifest.asset_name,
+                    human(manifest.bytes_migrated),
+                    manifest.target_path,
+                    manifest.id
+                );
+            }
+            MigrateAction::Rollback { migration_id } => {
+                let manifest = service.rollback_migration(&migration_id, None)?;
+                println!(
+                    "rolled back {} -> {} [state={}]",
+                    manifest.asset_name, manifest.source_path, manifest.state
+                );
+            }
+        },
+        Commands::Report => {
+            let overview = service.migration_overview();
+            let scan = service.scan()?;
+            let sys = overview.drives.iter().find(|d| d.is_system);
+            let total_liberate = overview.total_migratable_bytes + scan.totals.expected_release;
+            println!("==========================================");
+            println!("  DevClean · AI 开发者磁盘体检战报 (已脱敏)");
+            println!("==========================================");
+            if let Some(c) = sys {
+                println!(
+                    "  系统盘状态 : {} 已用 {:.1}% (仅剩 {} / 总计 {})",
+                    c.letter,
+                    c.used_percent,
+                    human(c.free_bytes),
+                    human(c.total_bytes)
+                );
+            }
+            println!(
+                "  可立即解放 : {} (无损搬家 {} + 安全清理 {})",
+                human(total_liberate),
+                human(overview.total_migratable_bytes),
+                human(scan.totals.expected_release)
+            );
+            println!("  ----------------------------------------");
+            println!("  Top 重资产大户 (零路径脱敏):");
+            for a in overview.assets.iter().take(5) {
+                println!("    - {:<24} {:>9}", a.name, human(a.size_bytes));
+            }
+            println!("==========================================");
+            println!("  Powered by DevClean · SHA-256 校验 · 可回滚");
         }
     }
     Ok(())

@@ -98,6 +98,10 @@ impl Config {
         self.data_dir.join("rules")
     }
 
+    pub fn migrations_dir(&self) -> PathBuf {
+        self.data_dir.join("migrations")
+    }
+
     pub fn telemetry_queue_path(&self) -> PathBuf {
         self.data_dir.join("telemetry-queue.jsonl")
     }
