@@ -16,7 +16,7 @@ use std::path::PathBuf;
 /// Default embedded verifying key (can be overridden by `DEVCLEAN_LICENSE_PUBKEY`
 /// for Team/Enterprise self-signed deployments or local testing).
 const DEFAULT_LICENSE_PUBKEY_HEX: &str =
-    "d75a980182b10ab7d54bfed3c964073a0ee172f3daa62325af021a68f707511a";
+    "d66215b365d75accef75c768a05f7c7880569a629fe13642c9e033d189bef652";
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
