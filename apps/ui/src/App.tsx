@@ -412,8 +412,13 @@ export const App: React.FC = () => {
   const totalLiberate = migratableBytes + cleanableBytes;
   const totalSplit = humanSplit(totalLiberate);
 
-  const activeBatches = batches.filter((b) => b.status === 'Active');
-  const cashoutBytes = activeBatches.reduce((sum, b) => sum + (b.total_bytes ?? 0), 0);
+  const activeBatches = batches.filter(
+    (b) => b.status === 'Completed' || b.status === 'PartiallyCompleted',
+  );
+  const cashoutBytes = activeBatches.reduce(
+    (sum, b) => sum + (b.totals?.expected_release ?? 0),
+    0,
+  );
   const activeMigsCount = manifests.filter((m) => m.state === 'Migrated').length;
 
   const allocBuckets = useMemo(() => {
@@ -962,7 +967,7 @@ export const App: React.FC = () => {
                             if (!report?.candidates) return;
                             const next = new Set(selectedClean);
                             report.candidates.forEach((c) => {
-                              if (c.level === 'L1' && !c.locked) next.add(c.id);
+                              if (c.level === 'L1' && !c.blocked_reason) next.add(c.id);
                             });
                             setSelectedClean(next);
                             showToast('已勾选全部 L1 安全可重建缓存');
@@ -988,7 +993,7 @@ export const App: React.FC = () => {
                         <div className="empty-box">没有匹配当前筛选条件的候选项。</div>
                       ) : (
                         filteredClean.map((c) => {
-                          const selectable = c.level !== 'L3' && !c.locked;
+                          const selectable = c.level !== 'L3' && !c.blocked_reason;
                           return (
                             <div className="clean-row" key={c.id}>
                               <input
@@ -1013,7 +1018,7 @@ export const App: React.FC = () => {
                                   ) : (
                                     <span className="tag crimson">L3 硬保护</span>
                                   )}
-                                  {c.locked && <span className="tag amber">进程占用</span>}
+                                  {c.blocked_reason && <span className="tag amber">{c.blocked_reason}</span>}
                                 </div>
                                 <div className="pipe-path" title={c.path}>{c.path}</div>
                                 {c.rebuild_hint && <div className="pipe-desc">重建代价：{c.rebuild_hint}</div>}
@@ -1186,8 +1191,15 @@ export const App: React.FC = () => {
                               </div>
                               <div className="pipe-path">{p.path}</div>
                             </div>
-                            <div className="pipe-path">{p.branch ? `分支: ${p.branch}` : '—'}</div>
-                            <div className="pipe-size">{human(p.size_bytes)}</div>
+                            <div className="pipe-path">
+                              {p.worktree_branch ? `分支: ${p.worktree_branch}` : (p.kind || '—')}
+                            </div>
+                            <div className="pipe-size">
+                              {human(p.total_size)}
+                              {p.rebuildable_size > 0 && (
+                                <small>可重建 {human(p.rebuildable_size)}</small>
+                              )}
+                            </div>
                             <div className="pipe-action" style={{ gap: 6 }}>
                               <button
                                 className="btn sm ghost"
@@ -1286,26 +1298,32 @@ export const App: React.FC = () => {
                         <div className="empty-box">暂无隔离区批次记录。</div>
                       ) : (
                         batches.map((b) => {
-                          const isAct = b.status === 'Active';
+                          const bid = b.batch_id || 'unknown';
+                          const isAct =
+                            b.status === 'Completed' || b.status === 'PartiallyCompleted';
+                          const bytes = b.totals?.expected_release ?? 0;
+                          const itemCount = b.totals?.items ?? b.items?.length ?? 0;
                           return (
-                            <div className="pipe-row" key={b.id} style={{ gridTemplateColumns: '1.2fr 1fr 110px 180px' }}>
+                            <div className="pipe-row" key={bid} style={{ gridTemplateColumns: '1.2fr 1fr 110px 180px' }}>
                               <div>
                                 <div className="pipe-title mono">
-                                  <span>{b.id.slice(0, 12)}</span>
+                                  <span>{bid.slice(0, 12)}</span>
                                   {isAct ? (
                                     <span className="tag amber">隔离中 · 待释放</span>
-                                  ) : b.status === 'Restored' ? (
+                                  ) : b.status === 'RolledBack' ? (
                                     <span className="tag emerald">已整批撤销</span>
-                                  ) : (
+                                  ) : b.status === 'Purged' ? (
                                     <span className="tag">已彻底释放</span>
+                                  ) : (
+                                    <span className="tag crimson">{b.status}</span>
                                   )}
                                 </div>
                                 <div className="pipe-desc">
-                                  {b.items?.length ?? 0} 个项目 · {b.created_at ?? ''}
+                                  {itemCount} 个项目 · {b.created_at ? b.created_at.slice(0, 19).replace('T', ' ') : ''}
                                 </div>
                               </div>
                               <div className="pipe-path">SHA-256 清单保护</div>
-                              <div className="pipe-size">{human(b.total_bytes ?? 0)}</div>
+                              <div className="pipe-size">{human(bytes)}</div>
                               <div className="pipe-action" style={{ gap: 6 }}>
                                 {isAct ? (
                                   <>
@@ -1313,7 +1331,7 @@ export const App: React.FC = () => {
                                       className="btn sm ghost"
                                       type="button"
                                       onClick={async () => {
-                                        await ipcCall('restore', { batchId: b.id }).catch(showErr);
+                                        await ipcCall('restore', { batchId: bid }).catch(showErr);
                                         showToast('批次已整批撤销恢复');
                                         refreshAudit();
                                       }}
@@ -1330,7 +1348,7 @@ export const App: React.FC = () => {
                                             <div>
                                               此操作不可逆，将永久删除隔离区备份并立即向磁盘返还{' '}
                                               <span className="mono" style={{ color: 'var(--emerald-bright)' }}>
-                                                {human(b.total_bytes ?? 0)}
+                                                {human(bytes)}
                                               </span>{' '}
                                               空间。
                                             </div>
@@ -1340,8 +1358,8 @@ export const App: React.FC = () => {
                                           requirePurge: true,
                                           onConfirm: async () => {
                                             setConfirmModal(null);
-                                            await ipcCall('purge_batch', { batchId: b.id, confirm: 'PURGE' }).catch(showErr);
-                                            showToast(`已永久释放 ${human(b.total_bytes ?? 0)} 磁盘空间`);
+                                            await ipcCall('purge_batch', { batchId: bid, confirm: 'PURGE' }).catch(showErr);
+                                            showToast(`已永久释放 ${human(bytes)} 磁盘空间`);
                                             await Promise.all([refreshAudit(), refreshMigration()]);
                                           },
                                         })

@@ -78,7 +78,7 @@ export interface ScanCandidate {
   path: string;
   size_logical: number;
   size_physical: number;
-  locked?: boolean;
+  state: string;
   blocked_reason?: string | null;
   rebuild_hint?: string;
 }
@@ -95,10 +95,15 @@ export interface ScanReport {
 }
 
 export interface CleanBatch {
-  id: string;
-  status: string;
+  batch_id: string;
+  status: 'Completed' | 'PartiallyCompleted' | 'Failed' | 'RolledBack' | 'Purged' | string;
   created_at?: string;
-  total_bytes?: number;
+  totals?: {
+    items: number;
+    succeeded: number;
+    failed: number;
+    expected_release: number;
+  };
   items?: unknown[];
 }
 
@@ -136,8 +141,10 @@ export interface EnvironmentReport {
 export interface ProjectItem {
   name: string;
   path: string;
-  size_bytes: number;
-  branch?: string | null;
+  kind?: string;
+  total_size: number;
+  rebuildable_size: number;
+  worktree_branch?: string | null;
   is_worktree: boolean;
   suggestion: string;
 }
