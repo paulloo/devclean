@@ -23,6 +23,7 @@ import { TrendChart } from './components/TrendChart';
 import {
   CommandPalette,
   ConfirmModal,
+  ProUpgradeModal,
   SettingsDrawer,
   ShareCardModal,
   type CmdKItem,
@@ -79,6 +80,8 @@ export const App: React.FC = () => {
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [shareOpen, setShareOpen] = useState(false);
   const [cmdKOpen, setCmdKOpen] = useState(false);
+  const [proModalFeature, setProModalFeature] = useState<string | null>(null);
+  const isPro = Boolean(status?.license?.active);
 
   const showToast = useCallback((text: string, isError = false) => {
     setToastMsg({ text, isError });
@@ -1006,6 +1009,10 @@ export const App: React.FC = () => {
                         type="button"
                         disabled={!customDir.trim() || !targetDrive || migrating}
                         onClick={() => {
+                          if (!isPro) {
+                            setProModalFeature('自定义目录无损搬家');
+                            return;
+                          }
                           const src = customDir.trim();
                           setConfirmModal({
                             title: '确认自定义目录无损搬家',
@@ -1095,11 +1102,33 @@ export const App: React.FC = () => {
                               <div className="pipe-desc">单份 {human(g.size_bytes)}</div>
                             </div>
                             <div className="pipe-flow">
-                              {g.copies.map((c) => (
-                                <div className="pipe-path" key={c.path} title={c.path}>
-                                  [{c.provider}] {c.path}
-                                </div>
-                              ))}
+                              {isPro ? (
+                                g.copies.map((c) => (
+                                  <div
+                                    className="pipe-path"
+                                    key={c.path}
+                                    title={`点击复制路径: ${c.path}`}
+                                    style={{ cursor: 'pointer' }}
+                                    onClick={() => handleCopyText(c.path, '重复权重路径已复制')}
+                                  >
+                                    [{c.provider}] {c.path}
+                                  </div>
+                                ))
+                              ) : (
+                                <>
+                                  <div className="pipe-path">
+                                    分布于：{g.copies.map((c) => c.provider).join(' / ')}（完整路径需 Pro 解锁）
+                                  </div>
+                                  <button
+                                    className="env-btn"
+                                    type="button"
+                                    style={{ width: 'fit-content', marginTop: 2 }}
+                                    onClick={() => setProModalFeature('重复大模型完整路径定位')}
+                                  >
+                                    解锁 Pro 查看完整路径与去重
+                                  </button>
+                                </>
+                              )}
                             </div>
                             <div className="pipe-size" style={{ color: 'var(--amber-bright)' }}>
                               -{human(g.wasted_bytes)}
@@ -1578,7 +1607,23 @@ export const App: React.FC = () => {
       </div>
 
       <ConfirmModal modal={confirmModal} onClose={() => setConfirmModal(null)} />
-      <SettingsDrawer open={settingsOpen} onClose={() => setSettingsOpen(false)} onToast={showToast} />
+      <SettingsDrawer
+        open={settingsOpen}
+        onClose={() => setSettingsOpen(false)}
+        onToast={showToast}
+        onLicenseUpdated={(lic) =>
+          setStatus((prev) => (prev ? { ...prev, license: lic } : prev))
+        }
+      />
+      <ProUpgradeModal
+        open={proModalFeature !== null}
+        featureName={proModalFeature ?? '深度治理'}
+        onClose={() => setProModalFeature(null)}
+        onActivated={(lic) =>
+          setStatus((prev) => (prev ? { ...prev, license: lic } : prev))
+        }
+        onToast={showToast}
+      />
       <ShareCardModal
         open={shareOpen}
         onClose={() => setShareOpen(false)}

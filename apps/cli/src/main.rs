@@ -114,6 +114,29 @@ enum LicenseAction {
     Status,
     /// Activate an offline Ed25519 signed Pro/Team license key
     Activate { key: String },
+    /// Generate a fresh Ed25519 keypair for signing Pro/Team licenses
+    Keygen,
+    /// Issue 1 or N offline signed license keys (ready for Afdian / Lemon Squeezy import)
+    Issue {
+        /// 32-byte hex Ed25519 secret key (from `devclean license keygen`)
+        #[arg(long)]
+        secret: String,
+        /// Tier: pro or team
+        #[arg(long, default_value = "pro")]
+        tier: String,
+        /// Holder email or batch label prefix
+        #[arg(long, default_value = "earlybird")]
+        holder: String,
+        /// Max devices allowed
+        #[arg(long, default_value_t = 3)]
+        devices: u32,
+        /// Optional update validity in days (omit for perpetual updates)
+        #[arg(long)]
+        valid_days: Option<i64>,
+        /// Number of keys to generate in batch (1-5000)
+        #[arg(long, default_value_t = 1)]
+        count: usize,
+    },
 }
 
 #[derive(Subcommand)]
@@ -574,6 +597,35 @@ fn main() -> Result<()> {
             LicenseAction::Activate { key } => {
                 let status = service.activate_license(&key)?;
                 println!("{}", serde_json::to_string_pretty(&status)?);
+            }
+            LicenseAction::Keygen => {
+                let (secret_hex, pub_hex) = devclean_core::license::generate_keypair();
+                println!("PUBLIC_KEY (embed in crates/core/src/license.rs): {pub_hex}");
+                println!("SECRET_KEY (keep offline, NEVER commit):         {secret_hex}");
+            }
+            LicenseAction::Issue {
+                secret,
+                tier,
+                holder,
+                devices,
+                valid_days,
+                count,
+            } => {
+                let parsed_tier = match tier.to_ascii_lowercase().as_str() {
+                    "team" => devclean_core::license::LicenseTier::Team,
+                    _ => devclean_core::license::LicenseTier::Pro,
+                };
+                let keys = devclean_core::license::issue_batch(
+                    parsed_tier,
+                    &holder,
+                    devices,
+                    valid_days,
+                    count,
+                    &secret,
+                )?;
+                for k in keys {
+                    println!("{k}");
+                }
             }
         },
     }

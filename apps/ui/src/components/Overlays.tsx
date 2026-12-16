@@ -69,7 +69,8 @@ export const SettingsDrawer: React.FC<{
   open: boolean;
   onClose: () => void;
   onToast: (msg: string, isError?: boolean) => void;
-}> = ({ open, onClose, onToast }) => {
+  onLicenseUpdated?: (lic: AppStatus['license']) => void;
+}> = ({ open, onClose, onToast, onLicenseUpdated }) => {
   const [status, setStatus] = useState<AppStatus | null>(null);
   const [pkg, setPkg] = useState<RulePackage | null>(null);
   const [includeArtifacts, setIncludeArtifacts] = useState(true);
@@ -283,6 +284,7 @@ export const SettingsDrawer: React.FC<{
                       key: licenseKey.trim(),
                     });
                     setStatus((prev) => (prev ? { ...prev, license: next } : prev));
+                    onLicenseUpdated?.(next);
                     setLicenseKey('');
                     onToast(next?.note ?? '授权已激活');
                   } catch (err) {
@@ -611,6 +613,105 @@ export const CommandPalette: React.FC<{
               </button>
             ))
           )}
+        </div>
+      </div>
+    </div>
+  );
+};
+
+export const ProUpgradeModal: React.FC<{
+  open: boolean;
+  featureName: string;
+  onClose: () => void;
+  onActivated: (lic: AppStatus['license']) => void;
+  onToast: (msg: string, isError?: boolean) => void;
+}> = ({ open, featureName, onClose, onActivated, onToast }) => {
+  const [keyInput, setKeyInput] = useState('');
+  const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    if (open) setKeyInput('');
+  }, [open]);
+
+  if (!open) return null;
+
+  const activate = async () => {
+    const trimmed = keyInput.trim();
+    if (!trimmed) return;
+    setBusy(true);
+    try {
+      const next = await ipcCall<AppStatus['license']>('activate_license', { key: trimmed });
+      onActivated(next);
+      onToast(next?.note ?? 'Pro 专业版已激活');
+      onClose();
+    } catch (err) {
+      const msg = (err as { message?: string })?.message ?? '授权码 Ed25519 校验失败';
+      onToast(msg, true);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <div
+      className="modal-backdrop"
+      role="dialog"
+      aria-modal="true"
+      aria-label="升级 DevClean Pro"
+      onClick={(e) => {
+        if (e.target === e.currentTarget) onClose();
+      }}
+    >
+      <div className="modal" style={{ maxWidth: 520 }}>
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+          <h2>解锁 DevClean Pro · {featureName}</h2>
+          <span className="tag emerald">¥99 / $29 买断</span>
+        </div>
+        <div className="modal-body">
+          <div>
+            核心清理、同卷隔离区回滚与 17 类预置重资产无损搬家永久开源免费。升级 <strong style={{ color: 'var(--ink)' }}>Pro</strong> 解锁深度治理能力：
+          </div>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 6, padding: '8px 12px', background: 'var(--obsidian)', borderRadius: 8, border: '1px solid var(--hairline)' }}>
+            <div>· 自定义任意目录无损搬家（ComfyUI / 微信 / 游戏与模型目录）</div>
+            <div>· 重复大模型权重完整路径定位与跨平台去重</div>
+            <div>· Windows + macOS 最多 3 台设备 · 买断含 1 年更新，旧版永久可用</div>
+            <div>· 100% 离线 Ed25519 签名验证，零账号绑定、零联网上报</div>
+          </div>
+          <div style={{ display: 'flex', gap: 8, marginTop: 4 }}>
+            <input
+              className="input"
+              type="text"
+              style={{ flex: 1 }}
+              value={keyInput}
+              onChange={(e) => setKeyInput(e.target.value)}
+              placeholder="已有授权码？粘贴 DEVCLEAN-... 立即离线激活"
+              autoFocus
+            />
+            <button
+              className="btn primary"
+              type="button"
+              disabled={!keyInput.trim() || busy}
+              onClick={activate}
+            >
+              {busy ? '验签中…' : '离线激活'}
+            </button>
+          </div>
+        </div>
+        <div className="modal-actions">
+          <button className="btn ghost" type="button" onClick={onClose}>
+            稍后再说
+          </button>
+          <button
+            className="btn"
+            type="button"
+            onClick={() => {
+              navigator.clipboard?.writeText('https://github.com/paulloo/devclean#pro').then(() =>
+                onToast('已复制 Pro 授权获取页链接，可在浏览器打开'),
+              );
+            }}
+          >
+            复制获取授权链接
+          </button>
         </div>
       </div>
     </div>

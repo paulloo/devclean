@@ -61,6 +61,51 @@ pub fn license_file_path(cfg: &Config) -> PathBuf {
     cfg.data_dir.join("license.key")
 }
 
+/// Generate a fresh Ed25519 keypair `(secret_hex, pubkey_hex)` using OS CSPRNG
+/// entropy (via UUID v4). Store `secret_hex` offline to issue keys, and embed
+/// `pubkey_hex` in `DEFAULT_LICENSE_PUBKEY_HEX` before shipping.
+pub fn generate_keypair() -> (String, String) {
+    let u1 = uuid::Uuid::new_v4();
+    let u2 = uuid::Uuid::new_v4();
+    let mut seed = [0u8; 32];
+    seed[..16].copy_from_slice(u1.as_bytes());
+    seed[16..].copy_from_slice(u2.as_bytes());
+    let signing = SigningKey::from_bytes(&seed);
+    let pub_hex = hex::encode(signing.verifying_key().to_bytes());
+    let sec_hex = hex::encode(signing.to_bytes());
+    (sec_hex, pub_hex)
+}
+
+/// Issue one or many offline-verifiable license keys (e.g. for batch import
+/// into Afdian, Mianbaoduo, or Lemon Squeezy).
+pub fn issue_batch(
+    tier: LicenseTier,
+    holder_prefix: &str,
+    max_devices: u32,
+    valid_days: Option<i64>,
+    count: usize,
+    secret_hex: &str,
+) -> Result<Vec<String>> {
+    let expires_at = valid_days.map(|days| Utc::now() + chrono::Duration::days(days));
+    let n = count.clamp(1, 5000);
+    let mut keys = Vec::with_capacity(n);
+    for i in 1..=n {
+        let holder = if n == 1 {
+            holder_prefix.to_string()
+        } else {
+            format!("{holder_prefix}-{i:04}")
+        };
+        let payload = LicensePayload {
+            tier,
+            holder,
+            max_devices,
+            expires_at,
+        };
+        keys.push(sign_license(&payload, secret_hex)?);
+    }
+    Ok(keys)
+}
+
 /// Sign a license payload offline with a 32-byte hex Ed25519 secret key.
 pub fn sign_license(payload: &LicensePayload, secret_hex: &str) -> Result<String> {
     let secret_bytes = hex::decode(secret_hex.trim())
@@ -181,5 +226,18 @@ mod tests {
         // Tamper 1 byte in payload -> must fail verification
         let tampered = key.replacen("DEVCLEAN-7b", "DEVCLEAN-7c", 1);
         assert!(verify_license_key(&tampered, &pub_hex).is_err());
+    }
+
+    #[test]
+    fn keygen_and_batch_issue_produce_verifiable_keys() {
+        let (sec, pubk) = generate_keypair();
+        let keys = issue_batch(LicenseTier::Pro, "earlybird", 3, Some(365), 3, &sec).unwrap();
+        assert_eq!(keys.len(), 3);
+        for k in &keys {
+            let st = verify_license_key(k, &pubk).unwrap();
+            assert!(st.active);
+            assert_eq!(st.tier, LicenseTier::Pro);
+            assert_eq!(st.max_devices, 3);
+        }
     }
 }
