@@ -85,6 +85,7 @@ jobs:
             target/aarch64-apple-darwin/release/devclean \
             target/x86_64-apple-darwin/release/devclean \
             -output dist-mac/devclean-macos-universal
+          cp dist-mac/devclean-macos-universal apps/desktop/binaries/devclean-universal-apple-darwin
       - name: Install Tauri CLI
         run: cargo install tauri-cli --version "^2" --locked
       - name: Build macOS Universal DMG
