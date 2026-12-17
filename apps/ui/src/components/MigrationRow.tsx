@@ -1,6 +1,7 @@
 import React from 'react';
 import type { MigrationAsset } from '../types';
-import { CAT_LABEL, human } from '../lib/format';
+import { human } from '../lib/format';
+import { useI18n, type MessageKey } from '../lib/i18n';
 
 interface MigrationRowProps {
   asset: MigrationAsset;
@@ -11,6 +12,12 @@ interface MigrationRowProps {
   onCopyEnv: (cmd: string) => void;
 }
 
+const CAT_KEY: Record<string, MessageKey> = {
+  ai_models: 'cat.ai_models',
+  package_store: 'cat.package_store',
+  sdk_and_ide: 'cat.sdk_and_ide',
+};
+
 export const MigrationRow: React.FC<MigrationRowProps> = ({
   asset,
   targetDrive,
@@ -19,6 +26,8 @@ export const MigrationRow: React.FC<MigrationRowProps> = ({
   onRollback,
   onCopyEnv,
 }) => {
+  const { t, localizeAsset } = useI18n();
+  const localized = localizeAsset(asset.id, asset.name, asset.description);
   const drive = targetDrive || 'D:';
   const sep = drive.startsWith('/') ? '/' : '\\';
   const targetPreview =
@@ -29,30 +38,30 @@ export const MigrationRow: React.FC<MigrationRowProps> = ({
       : `setx ${asset.env_hint} "${targetPreview}"`
     : '';
 
+  const catLabel = CAT_KEY[asset.category] ? t(CAT_KEY[asset.category]) : t('common.asset');
+
   return (
     <div className="pipe-row">
       <div style={{ minWidth: 0 }}>
         <div className="pipe-title">
           <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-            {asset.name}
+            {localized.name}
           </span>
-          <span className="tag">{CAT_LABEL[asset.category] ?? '资产'}</span>
+          <span className="tag">{catLabel}</span>
           {asset.env_hint && (
             <button
               className="env-btn"
               type="button"
-              title={`点击复制环境变量命令: ${envCmd}`}
+              title={t('mig.envTitle', { cmd: envCmd })}
               onClick={() => onCopyEnv(envCmd)}
             >
               ENV: {asset.env_hint}
             </button>
           )}
         </div>
-        <div className="pipe-desc">{asset.description}</div>
+        <div className="pipe-desc">{localized.description}</div>
         {asset.id === 'pnpm_store' && (
-          <div className="pipe-advisory">
-            跨盘硬链接提示：NTFS 硬链接无法跨盘；若代码仓库在目标盘可恢复硬链接省空间，仍在 C 盘则跨盘会退化为拷贝。
-          </div>
+          <div className="pipe-advisory">{t('mig.pnpmAdvisory')}</div>
         )}
       </div>
 
@@ -61,17 +70,23 @@ export const MigrationRow: React.FC<MigrationRowProps> = ({
           {asset.display_path}
         </div>
         {asset.status === 'migrated' ? (
-          <span className="junction-badge">已联接 · Junction → {targetPreview}</span>
+          <span className="junction-badge">
+            {t('mig.statusMigrated', { target: targetPreview })}
+          </span>
         ) : asset.status === 'locked' ? (
-          <span className="tag amber">{asset.locking_processes.join(', ')} 运行中 · 安全拦截</span>
+          <span className="tag amber">
+            {t('mig.statusLocked', { procs: asset.locking_processes.join(', ') })}
+          </span>
         ) : (
-          <span className="junction-badge">Junction → {targetPreview}</span>
+          <span className="junction-badge">
+            {t('mig.statusReady', { target: targetPreview })}
+          </span>
         )}
       </div>
 
       <div className="pipe-size">
         {human(asset.size_bytes)}
-        <small>{asset.file_count.toLocaleString()} 文件</small>
+        <small>{t('mig.filesCount', { count: asset.file_count.toLocaleString() })}</small>
       </div>
 
       <div className="pipe-action">
@@ -81,16 +96,16 @@ export const MigrationRow: React.FC<MigrationRowProps> = ({
               className="btn sm ghost"
               type="button"
               disabled={migrating}
-              onClick={() => onRollback(asset.migration_id!, asset.name)}
+              onClick={() => onRollback(asset.migration_id!, localized.name)}
             >
-              一键回迁
+              {t('mig.rollbackBtn')}
             </button>
           ) : (
-            <span className="tag emerald">已迁移</span>
+            <span className="tag emerald">{t('mig.migratedTag')}</span>
           )
         ) : asset.status === 'locked' ? (
           <button className="btn sm ghost" type="button" disabled>
-            请先关闭进程
+            {t('mig.closeProcBtn')}
           </button>
         ) : (
           <button
@@ -99,7 +114,7 @@ export const MigrationRow: React.FC<MigrationRowProps> = ({
             disabled={!targetDrive || migrating}
             onClick={() => onMigrate(asset)}
           >
-            无损搬家
+            {t('mig.migrateBtn')}
           </button>
         )}
       </div>

@@ -11,7 +11,7 @@
     "windows": [
       {
         "label": "main",
-        "title": "DevClean · 开发者磁盘治理驾驶舱",
+        "title": "DevClean · Safe Disk Governance Cockpit",
         "width": 1240,
         "height": 800,
         "minWidth": 1000,
@@ -32,6 +32,25 @@
       "icons/128x128@2x.png",
       "icons/icon.ico"
     ],
+    "windows": {
+      "webviewInstallMode": {
+        "type": "downloadBootstrapper",
+        "silent": true
+      },
+      "nsis": {
+        "installMode": "both",
+        "languages": ["English", "SimpChinese"],
+        "displayLanguageSelector": true,
+        "installerIcon": "icons/icon.ico",
+        "headerImage": "icons/nsis-header.bmp",
+        "sidebarImage": "icons/nsis-sidebar.bmp",
+        "compression": "lzma"
+      },
+      "wix": {
+        "bannerPath": "icons/wix-banner.bmp",
+        "dialogImagePath": "icons/wix-dialog.bmp"
+      }
+    },
     "macOS": {
       "minimumSystemVersion": "12.0"
     }

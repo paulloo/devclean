@@ -396,6 +396,33 @@ impl AppService {
         crate::license::activate_license_key(&self.cfg, key)
     }
 
+    pub fn deactivate_license(&self) -> Result<crate::license::LicenseStatus> {
+        crate::license::deactivate_license_key(&self.cfg)
+    }
+
+    pub fn reveal_model_location(&self, raw: &str) -> Result<()> {
+        if !self.license_status().active {
+            return Err(DevcleanError::UnsafeOperation(
+                "DevClean Pro license is required to reveal duplicate model paths".into(),
+            ));
+        }
+        let path = PathBuf::from(raw);
+        if !crate::dedup::is_known_model_path(&path) {
+            return Err(DevcleanError::UnsafeOperation(
+                "path is outside known local AI model directories".into(),
+            ));
+        }
+        let target_dir = if path.is_dir() {
+            path
+        } else {
+            path.parent()
+                .map(Path::to_path_buf)
+                .ok_or_else(|| DevcleanError::UnsafeOperation("parent directory not found".into()))?
+        };
+        let shown = platform::display_path(&target_dir);
+        platform::open_in_file_manager(&shown)
+    }
+
     pub fn last_report(&self) -> Result<ScanReport> {
         self.last_scan
             .lock()

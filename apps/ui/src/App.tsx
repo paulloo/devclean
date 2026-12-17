@@ -16,6 +16,7 @@ import type {
 } from './types';
 import { human, humanSplit } from './lib/format';
 import { ipcCall, ipcListen, type IpcError } from './lib/tauri';
+import { useI18n, type MessageKey } from './lib/i18n';
 import { Sidebar } from './components/Sidebar';
 import { OrbitalHud } from './components/OrbitalHud';
 import { MigrationRow } from './components/MigrationRow';
@@ -30,15 +31,29 @@ import {
   type ConfirmState,
 } from './components/Overlays';
 
-const VIEW_META: Record<TabId, { title: string; sub: string }> = {
-  hub:      { title: '空间中枢',   sub: '多盘实时遥测 · 无损搬家与安全释放' },
-  migrate:  { title: '无损搬家',   sub: '目录联接 · 不删数据、不坏环境、一键回迁' },
-  clean:    { title: '极速清理',   sub: 'L1/L2/L3 硬分级 · 同卷隔离与即时兑现' },
-  projects: { title: '项目与环境', sub: 'WSL2 / Docker 只读探测 · 孤儿 Worktree 画像' },
-  audit:    { title: '审计与回滚', sub: 'SHA-256 防篡改清单 · 搬家回迁与隔离区释放' },
+const VIEW_KEYS: Record<TabId, { title: MessageKey; sub: MessageKey }> = {
+  hub:      { title: 'view.hub.title',      sub: 'view.hub.sub' },
+  migrate:  { title: 'view.migrate.title',  sub: 'view.migrate.sub' },
+  clean:    { title: 'view.clean.title',    sub: 'view.clean.sub' },
+  projects: { title: 'view.projects.title', sub: 'view.projects.sub' },
+  audit:    { title: 'view.audit.title',    sub: 'view.audit.sub' },
 };
 
+interface StatusPillState {
+  key: MessageKey;
+  params?: Record<string, string | number>;
+  tone: 'emerald' | 'amber' | 'crimson';
+}
+
 export const App: React.FC = () => {
+  const { locale, toggleLocale, t, localizeAsset, formatSentinelAlert, localizeBackendNote } = useI18n();
+  const tRef = useRef(t);
+  tRef.current = t;
+  const localizeAssetRef = useRef(localizeAsset);
+  localizeAssetRef.current = localizeAsset;
+  const formatSentinelRef = useRef(formatSentinelAlert);
+  formatSentinelRef.current = formatSentinelAlert;
+
   const [tab, setTab] = useState<TabId>('hub');
   const [status, setStatus] = useState<AppStatus | null>(null);
   const [migration, setMigration] = useState<MigrationOverview | null>(null);
@@ -66,8 +81,8 @@ export const App: React.FC = () => {
   const [migrateProgress, setMigrateProgress] = useState<MigrationProgress | null>(null);
   const [migrateTitle, setMigrateTitle] = useState('');
 
-  const [statusPill, setStatusPill] = useState<{ text: string; tone: 'emerald' | 'amber' | 'crimson' }>({
-    text: '就绪 · 只读探测',
+  const [statusPill, setStatusPill] = useState<StatusPillState>({
+    key: 'status.ready',
     tone: 'emerald',
   });
   const [railPct, setRailPct] = useState<number | null | false>(false);
@@ -128,8 +143,8 @@ export const App: React.FC = () => {
 
   const refreshTrend = useCallback(async () => {
     try {
-      const t = await ipcCall<HistoryTrend>('scan_history');
-      setTrend(t);
+      const tr = await ipcCall<HistoryTrend>('scan_history');
+      setTrend(tr);
     } catch {
       // Quiet
     }
@@ -148,7 +163,7 @@ export const App: React.FC = () => {
     if (scanning) return;
     setGlobalError(null);
     setScanning(true);
-    setStatusPill({ text: '正在全盘扫描…', tone: 'amber' });
+    setStatusPill({ key: 'status.scanning', tone: 'amber' });
     setRailPct(null);
     refreshMigration();
     try {
@@ -156,7 +171,7 @@ export const App: React.FC = () => {
       if (!res.started) {
         setScanning(false);
         setRailPct(false);
-        showToast(res.reason ?? '扫描正在进行中');
+        showToast(res.reason ?? tRef.current('clean.scanRunningToast'));
       }
     } catch (err) {
       setScanning(false);
@@ -167,34 +182,36 @@ export const App: React.FC = () => {
 
   const handleMigrateAsset = useCallback(
     (asset: MigrationAsset) => {
+      const tr = tRef.current;
+      const assetName = localizeAssetRef.current(asset.id, asset.name).name;
       if (!targetDrive) {
-        showToast('未找到可用的非系统目标磁盘', true);
+        showToast(tr('mig.noTargetToast'), true);
         return;
       }
       const sep = targetDrive.startsWith('/') ? '/' : '\\';
       const dstPreview = `${targetDrive}${sep}DevClean-Migrated${sep}${asset.id}`;
       setConfirmModal({
-        title: '确认无损搬家',
+        title: tr('mig.confirmTitle'),
         body: (
           <>
             <div>
-              即将把 <strong style={{ color: 'var(--ink)' }}>{asset.name}</strong>（
-              <span className="mono">{human(asset.size_bytes)}</span>）无损迁至{' '}
+              {tr('mig.confirmBody1')}
+              <strong style={{ color: 'var(--ink)' }}>{assetName}</strong> (
+              <span className="mono">{human(asset.size_bytes)}</span>)
+              {tr('mig.confirmBody2')}
               <span className="mono" style={{ color: 'var(--emerald-bright)' }}>
                 {dstPreview}
               </span>
-              。
+              .
             </div>
-            <div>
-              原位置将自动创建透明 <strong>目录联接</strong>，所有开发工具与模型调用不受影响，且随时可在「审计与回滚」一键回迁。
-            </div>
+            <div>{tr('mig.confirmBody3')}</div>
           </>
         ),
-        confirmText: '开始无损搬家',
+        confirmText: tr('mig.confirmBtn'),
         onConfirm: async () => {
           setConfirmModal(null);
           setMigrating(true);
-          setMigrateTitle(`无损搬家进行中 · ${asset.name}`);
+          setMigrateTitle(tRef.current('mig.progressTitle', { name: assetName }));
           setMigrateProgress({
             asset_id: asset.id,
             phase: 'preflight',
@@ -202,9 +219,9 @@ export const App: React.FC = () => {
             files_total: asset.file_count,
             bytes_done: 0,
             bytes_total: asset.size_bytes,
-            current_item: '正在校验磁盘空间与进程占用…',
+            current_item: tRef.current('mig.preflightItem'),
           });
-          setStatusPill({ text: `正在搬家: ${asset.name}`, tone: 'amber' });
+          setStatusPill({ key: 'status.migrating', params: { name: assetName }, tone: 'amber' });
           setRailPct(5);
           try {
             await ipcCall('migrate_asset', { assetId: asset.id, targetDrive });
@@ -222,18 +239,15 @@ export const App: React.FC = () => {
 
   const handleRollbackMigration = useCallback(
     (migrationId: string, name: string) => {
+      const tr = tRef.current;
       setConfirmModal({
-        title: '确认一键回迁',
-        body: (
-          <div>
-            将把 <strong style={{ color: 'var(--ink)' }}>{name}</strong> 的全部数据无损拷回原路径，并移除目录联接。
-          </div>
-        ),
-        confirmText: '执行一键回迁',
+        title: tr('mig.rollbackConfirmTitle'),
+        body: <div>{tr('mig.rollbackConfirmBody', { name })}</div>,
+        confirmText: tr('mig.rollbackConfirmBtn'),
         onConfirm: async () => {
           setConfirmModal(null);
           setMigrating(true);
-          setMigrateTitle(`无损回迁进行中 · ${name}`);
+          setMigrateTitle(tRef.current('mig.rollbackProgressTitle', { name }));
           setMigrateProgress({
             asset_id: migrationId,
             phase: 'rolling_back',
@@ -241,9 +255,9 @@ export const App: React.FC = () => {
             files_total: 0,
             bytes_done: 0,
             bytes_total: 0,
-            current_item: '正在校验 SHA-256 清单…',
+            current_item: tRef.current('mig.rollbackPreflight'),
           });
-          setStatusPill({ text: `正在回迁: ${name}`, tone: 'amber' });
+          setStatusPill({ key: 'status.rollingBack', params: { name }, tone: 'amber' });
           setRailPct(10);
           try {
             await ipcCall('rollback_migration', { migrationId });
@@ -279,15 +293,19 @@ export const App: React.FC = () => {
         // First run
       }
 
-      if (active) setStatusPill({ text: '后台同步重资产…', tone: 'amber' });
+      if (active) setStatusPill({ key: 'status.syncingAssets', tone: 'amber' });
       await Promise.all([refreshAudit(), refreshTrend(), refreshMigration()]);
-      if (active) setStatusPill({ text: '就绪 · 只读探测', tone: 'emerald' });
+      if (active) setStatusPill({ key: 'status.ready', tone: 'emerald' });
     })();
 
     (async () => {
       unlisteners.push(
         await ipcListen<{ phase?: string }>('scan://progress', (p) => {
-          setStatusPill({ text: `扫描中 · ${p?.phase ?? '探测'}`, tone: 'amber' });
+          setStatusPill({
+            key: 'status.scanningPhase',
+            params: { phase: p?.phase ?? tRef.current('status.probe') },
+            tone: 'amber',
+          });
         }),
       );
       unlisteners.push(
@@ -298,11 +316,15 @@ export const App: React.FC = () => {
             const rep = await ipcCall<ScanReport>('scan_result');
             setReport(rep);
             setSelectedClean(new Set());
-            setStatusPill({ text: `扫描完成 · 发现 ${rep.totals.candidate_count} 项`, tone: 'emerald' });
+            setStatusPill({
+              key: 'status.scanDone',
+              params: { count: rep.totals.candidate_count },
+              tone: 'emerald',
+            });
             refreshTrend();
-            showToast(`扫描完成：可安全清理 ${human(rep.totals.expected_release)}`);
+            showToast(tRef.current('clean.scanDoneToast', { size: human(rep.totals.expected_release) }));
           } catch {
-            setStatusPill({ text: '就绪 · 只读探测', tone: 'emerald' });
+            setStatusPill({ key: 'status.ready', tone: 'emerald' });
           }
         }),
       );
@@ -310,14 +332,14 @@ export const App: React.FC = () => {
         await ipcListen('scan://cancelled', () => {
           setScanning(false);
           setRailPct(false);
-          setStatusPill({ text: '已取消扫描', tone: 'emerald' });
+          setStatusPill({ key: 'status.scanCancelled', tone: 'emerald' });
         }),
       );
       unlisteners.push(
         await ipcListen<IpcError>('scan://error', (err) => {
           setScanning(false);
           setRailPct(false);
-          setStatusPill({ text: '扫描出错', tone: 'crimson' });
+          setStatusPill({ key: 'status.scanError', tone: 'crimson' });
           showErr(err);
         }),
       );
@@ -333,11 +355,16 @@ export const App: React.FC = () => {
           setMigrating(false);
           setMigrateProgress(null);
           setRailPct(false);
-          setStatusPill({ text: '无损搬家操作已完成', tone: 'emerald' });
+          setStatusPill({ key: 'status.migrateDone', tone: 'emerald' });
           showToast(
             m.state === 'RolledBack'
-              ? `已无损回迁 ${m.asset_name}`
-              : `无损搬家完成：${m.asset_name} (${human(m.bytes_migrated)})`,
+              ? tRef.current('mig.doneRollbackToast', {
+                  name: localizeAssetRef.current(m.asset_id, m.asset_name).name,
+                })
+              : tRef.current('mig.doneMigrateToast', {
+                  name: localizeAssetRef.current(m.asset_id, m.asset_name).name,
+                  size: human(m.bytes_migrated),
+                }),
           );
           await Promise.all([refreshMigration(), refreshAudit()]);
         }),
@@ -347,14 +374,14 @@ export const App: React.FC = () => {
           setMigrating(false);
           setMigrateProgress(null);
           setRailPct(false);
-          setStatusPill({ text: '搬家已安全中止', tone: 'crimson' });
+          setStatusPill({ key: 'status.migrateAborted', tone: 'crimson' });
           showErr(err);
         }),
       );
       unlisteners.push(
         await ipcListen('projects://done', async () => {
           setRailPct(false);
-          setStatusPill({ text: '工程扫描完成', tone: 'emerald' });
+          setStatusPill({ key: 'status.projectsDone', tone: 'emerald' });
           try {
             const res = await ipcCall<ProjectScanResult>('project_result');
             setProjectResult(res);
@@ -366,7 +393,7 @@ export const App: React.FC = () => {
       unlisteners.push(
         await ipcListen<IpcError>('projects://error', (err) => {
           setRailPct(false);
-          setStatusPill({ text: '工程扫描出错', tone: 'crimson' });
+          setStatusPill({ key: 'status.projectsError', tone: 'crimson' });
           showErr(err);
         }),
       );
@@ -376,7 +403,7 @@ export const App: React.FC = () => {
             setSentinelAlert(alert);
           } else {
             setSentinelAlert(null);
-            if (alert?.message) showToast(alert.message);
+            if (alert) showToast(formatSentinelRef.current(alert));
           }
         }),
       );
@@ -445,10 +472,10 @@ export const App: React.FC = () => {
 
   const allocBuckets = useMemo(() => {
     const b = [
-      { key: 'ai', label: 'AI 模型与缓存', color: '#10B981', bytes: 0, tab: 'migrate' as TabId, cat: 'ai_models' as const },
-      { key: 'pkg', label: '包管理器仓库', color: '#34D399', bytes: 0, tab: 'migrate' as TabId, cat: 'package_store' as const },
-      { key: 'sdk', label: 'SDK 与 IDE 工作区', color: '#8B95A5', bytes: 0, tab: 'migrate' as TabId, cat: 'sdk_and_ide' as const },
-      { key: 'clean', label: '可清理缓存与构建产物', color: '#D97706', bytes: cleanableBytes, tab: 'clean' as TabId, cat: 'all' as const },
+      { key: 'ai', label: t('hub.bucket.ai'), color: '#10B981', bytes: 0, tab: 'migrate' as TabId, cat: 'ai_models' as const },
+      { key: 'pkg', label: t('hub.bucket.pkg'), color: '#34D399', bytes: 0, tab: 'migrate' as TabId, cat: 'package_store' as const },
+      { key: 'sdk', label: t('hub.bucket.sdk'), color: '#8B95A5', bytes: 0, tab: 'migrate' as TabId, cat: 'sdk_and_ide' as const },
+      { key: 'clean', label: t('hub.bucket.clean'), color: '#D97706', bytes: cleanableBytes, tab: 'clean' as TabId, cat: 'all' as const },
     ];
     assets.forEach((a) => {
       if (a.category === 'ai_models') b[0].bytes += a.size_bytes;
@@ -456,7 +483,7 @@ export const App: React.FC = () => {
       else b[2].bytes += a.size_bytes;
     });
     return b;
-  }, [assets, cleanableBytes]);
+  }, [assets, cleanableBytes, t]);
   const allocTotal = allocBuckets.reduce((s, b) => s + b.bytes, 0);
 
   const filteredAssets = useMemo(
@@ -495,19 +522,21 @@ export const App: React.FC = () => {
 
   const cmdKItems = useMemo<CmdKItem[]>(() => {
     const base: CmdKItem[] = [
-      { label: '全盘扫描（缓存 + 重资产）', sub: 'ACTION · SCAN', run: () => startFullScan() },
-      { label: '切换到：空间中枢', sub: 'VIEW · HUB', run: () => handleSelectTab('hub') },
-      { label: '切换到：无损搬家工作台', sub: 'VIEW · MIGRATE', run: () => handleSelectTab('migrate') },
-      { label: '切换到：极速清理 (L1/L2/L3)', sub: 'VIEW · CLEAN', run: () => handleSelectTab('clean') },
-      { label: '切换到：项目与环境 (WSL2/Docker)', sub: 'VIEW · PROJECTS', run: () => handleSelectTab('projects') },
-      { label: '切换到：审计与回滚', sub: 'VIEW · AUDIT', run: () => handleSelectTab('audit') },
-      { label: '生成脱敏 AI 磁盘体检战报卡', sub: 'SHARE · PNG', run: () => setShareOpen(true) },
-      { label: '打开规则与设置抽屉', sub: 'SETTINGS', run: () => setSettingsOpen(true) },
+      { label: t('cmdk.fullScan'), sub: 'ACTION · SCAN', run: () => startFullScan() },
+      { label: t('cmdk.goHub'), sub: 'VIEW · HUB', run: () => handleSelectTab('hub') },
+      { label: t('cmdk.goMigrate'), sub: 'VIEW · MIGRATE', run: () => handleSelectTab('migrate') },
+      { label: t('cmdk.goClean'), sub: 'VIEW · CLEAN', run: () => handleSelectTab('clean') },
+      { label: t('cmdk.goProjects'), sub: 'VIEW · PROJECTS', run: () => handleSelectTab('projects') },
+      { label: t('cmdk.goAudit'), sub: 'VIEW · AUDIT', run: () => handleSelectTab('audit') },
+      { label: t('cmdk.shareCard'), sub: 'SHARE · PNG', run: () => setShareOpen(true) },
+      { label: t('cmdk.settings'), sub: 'SETTINGS', run: () => setSettingsOpen(true) },
+      { label: t('cmdk.switchLang'), sub: 'I18N · EN / 中文', run: () => toggleLocale() },
     ];
     assets.forEach((a) => {
+      const locName = localizeAsset(a.id, a.name).name;
       if (a.status === 'ready') {
         base.push({
-          label: `无损搬家：${a.name} (${human(a.size_bytes)})`,
+          label: t('cmdk.migrateAsset', { name: locName, size: human(a.size_bytes) }),
           sub: `MIGRATE · ${a.id}`,
           run: () => {
             handleSelectTab('migrate');
@@ -516,20 +545,20 @@ export const App: React.FC = () => {
         });
       } else if (a.status === 'migrated' && a.migration_id) {
         base.push({
-          label: `一键回迁：${a.name}`,
+          label: t('cmdk.rollbackAsset', { name: locName }),
           sub: `ROLLBACK · ${a.id}`,
           run: () => {
             handleSelectTab('audit');
-            handleRollbackMigration(a.migration_id!, a.name);
+            handleRollbackMigration(a.migration_id!, locName);
           },
         });
       }
     });
     return base;
-  }, [assets, handleMigrateAsset, handleRollbackMigration, startFullScan]);
+  }, [assets, handleMigrateAsset, handleRollbackMigration, startFullScan, toggleLocale, t, localizeAsset]);
 
-  const handleCopyText = (text: string, label = '已复制到剪贴板') => {
-    navigator.clipboard?.writeText(text).then(() => showToast(label));
+  const handleCopyText = (text: string, label?: string) => {
+    navigator.clipboard?.writeText(text).then(() => showToast(label ?? t('common.copied')));
   };
 
   const handleRunClean = async () => {
@@ -538,25 +567,27 @@ export const App: React.FC = () => {
     try {
       const prep = await ipcCall<{ count?: number; expected_release?: number }>('prepare', { ids });
       setConfirmModal({
-        title: '移入安全隔离区',
+        title: t('clean.confirmTitle'),
         body: (
           <>
             <div>
-              将把 <strong style={{ color: 'var(--ink)' }}>{prep.count ?? ids.length}</strong> 项缓存移入同卷隔离区（预计可释放{' '}
+              {t('clean.confirmBody1')}
+              <strong style={{ color: 'var(--ink)' }}>{prep.count ?? ids.length}</strong>
+              {t('clean.confirmBody2')}
               <span className="mono" style={{ color: 'var(--emerald-bright)' }}>
                 {human(prep.expected_release ?? 0)}
               </span>
-              ）。
+              {t('clean.confirmBody3')}
             </div>
-            <div>移动为毫秒级原子操作，随时可整批撤销；确认无误后在「审计与回滚」点击彻底释放即可返还磁盘空间。</div>
+            <div>{t('clean.confirmBody4')}</div>
           </>
         ),
-        confirmText: '移入隔离区',
+        confirmText: t('clean.confirmBtn'),
         onConfirm: async () => {
           setConfirmModal(null);
           await ipcCall('clean', { ids });
           setSelectedClean(new Set());
-          showToast('已安全移入隔离区，可点击顶部横幅立即兑现空间');
+          showToast(t('clean.movedToast'));
           await refreshAudit();
           startFullScan();
         },
@@ -591,24 +622,33 @@ export const App: React.FC = () => {
         <div className="workspace">
           <header className="topbar">
             <div className="topbar-left">
-              <h1>{VIEW_META[tab].title}</h1>
-              <span className="topbar-sub">{VIEW_META[tab].sub}</span>
+              <h1>{t(VIEW_KEYS[tab].title)}</h1>
+              <span className="topbar-sub">{t(VIEW_KEYS[tab].sub)}</span>
             </div>
             <div className="topbar-right">
               <button
+                className="btn sm ghost mono"
+                type="button"
+                title={t('topbar.langSwitchTitle')}
+                onClick={toggleLocale}
+                style={{ minWidth: 46, justifyContent: 'center' }}
+              >
+                {locale === 'en' ? '中文' : 'EN'}
+              </button>
+              <button
                 className="kbd-trigger"
                 type="button"
-                title="打开极客指令面板 (Ctrl+K)"
+                title={t('topbar.cmdkTitle')}
                 onClick={() => setCmdKOpen(true)}
               >
-                <span>指令面板</span>
+                <span>{t('topbar.cmdk')}</span>
                 <span className="kbd">Ctrl K</span>
               </button>
               <div className="status-pill">
                 <span
                   className={`pulse-dot${statusPill.tone === 'amber' ? ' amber' : statusPill.tone === 'crimson' ? ' crimson' : ''}`}
                 />
-                <span>{statusPill.text}</span>
+                <span>{t(statusPill.key, statusPill.params)}</span>
               </div>
               {scanning && (
                 <button
@@ -616,7 +656,7 @@ export const App: React.FC = () => {
                   type="button"
                   onClick={() => ipcCall('cancel_scan').catch(() => {})}
                 >
-                  取消
+                  {t('topbar.cancel')}
                 </button>
               )}
               <button
@@ -629,7 +669,7 @@ export const App: React.FC = () => {
                   <path d="M2.5 5V3.5a1 1 0 0 1 1-1H5M11 2.5h1.5a1 1 0 0 1 1 1V5M13.5 11v1.5a1 1 0 0 1-1 1H11M5 13.5H3.5a1 1 0 0 1-1-1V11" />
                   <path d="M4 8h8" />
                 </svg>
-                <span>全盘扫描</span>
+                <span>{t('topbar.fullScan')}</span>
               </button>
             </div>
           </header>
@@ -640,28 +680,31 @@ export const App: React.FC = () => {
                 <div className="banner error" role="alert">
                   <span>{globalError}</span>
                   <button className="btn sm ghost" type="button" onClick={() => setGlobalError(null)}>
-                    关闭
+                    {t('common.close')}
                   </button>
                 </div>
               )}
 
               {sentinelAlert && (
                 <div className="banner error" role="status">
-                  <span>哨兵预警：{sentinelAlert.message}</span>
+                  <span>
+                    {t('banner.sentinelPrefix')}
+                    {formatSentinelAlert(sentinelAlert)}
+                  </span>
                   <div style={{ display: 'flex', gap: 8 }}>
                     <button
                       className="btn sm primary"
                       type="button"
                       onClick={() => handleSelectTab('migrate')}
                     >
-                      去无损搬家
+                      {t('banner.goMigrate')}
                     </button>
                     <button
                       className="btn sm ghost"
                       type="button"
                       onClick={() => setSentinelAlert(null)}
                     >
-                      忽略
+                      {t('common.dismiss')}
                     </button>
                   </div>
                 </div>
@@ -681,7 +724,7 @@ export const App: React.FC = () => {
                   <span className="tag emerald">
                     {migrateProgress.bytes_total > 0
                       ? `${Math.round((migrateProgress.bytes_done / migrateProgress.bytes_total) * 100)}%`
-                      : '进行中'}
+                      : t('common.inProgress')}
                   </span>
                 </div>
               )}
@@ -689,7 +732,10 @@ export const App: React.FC = () => {
               {interrupted.length > 0 && (
                 <div className="banner amber">
                   <span>
-                    检测到 {interrupted.length} 条上次异常中断的无损搬家任务（{interrupted[0].asset_name}），可一键安全自愈恢复原目录。
+                    {t('banner.interrupted', {
+                      count: interrupted.length,
+                      name: localizeAsset(interrupted[0].asset_id, interrupted[0].asset_name).name,
+                    })}
                   </span>
                   <button
                     className="btn sm primary"
@@ -697,14 +743,14 @@ export const App: React.FC = () => {
                     onClick={async () => {
                       try {
                         await ipcCall('recover_migration', { migrationId: interrupted[0].id });
-                        showToast('中断任务已安全自愈，原目录已恢复');
+                        showToast(t('banner.recoverToast'));
                         await Promise.all([refreshAudit(), refreshMigration()]);
                       } catch (err) {
                         showErr(err);
                       }
                     }}
                   >
-                    一键自愈恢复
+                    {t('banner.recoverBtn')}
                   </button>
                 </div>
               )}
@@ -712,15 +758,18 @@ export const App: React.FC = () => {
               {cashoutBytes > 0 && (
                 <div className="banner amber">
                   <span>
-                    隔离区当前暂存 {human(cashoutBytes)}（{activeBatches.length} 个批次），确认环境正常后可立即彻底释放到磁盘。
+                    {t('banner.cashout', {
+                      size: human(cashoutBytes),
+                      count: activeBatches.length,
+                    })}
                   </span>
                   <button className="btn sm primary" type="button" onClick={() => handleSelectTab('audit')}>
-                    立即兑现空间
+                    {t('banner.cashoutBtn')}
                   </button>
                 </div>
               )}
 
-              {/* ══════════ VIEW 1: 空间中枢 ══════════ */}
+              {/* ══════════ VIEW 1: COMMAND HUB ══════════ */}
               {tab === 'hub' && (
                 <section className="view active">
                   <div className="hero-grid">
@@ -734,8 +783,8 @@ export const App: React.FC = () => {
 
                     <div className="panel reclaim-pod">
                       <div className="panel-head" style={{ marginBottom: 0 }}>
-                        <span className="panel-title">可立即解放空间</span>
-                        <span className="tag emerald">零数据丢失保障</span>
+                        <span className="panel-title">{t('hub.reclaimTitle')}</span>
+                        <span className="tag emerald">{t('hub.zeroLoss')}</span>
                       </div>
                       <div className="reclaim-big">
                         <span className="reclaim-num">{totalLiberate > 0 ? totalSplit.num : '0.0'}</span>
@@ -743,12 +792,14 @@ export const App: React.FC = () => {
                       </div>
                       <div className="split-pills">
                         <button className="split-pill" type="button" onClick={() => handleSelectTab('migrate')}>
-                          <span className="split-pill-label">可无损搬家 (重资产)</span>
+                          <span className="split-pill-label">{t('hub.migratableLabel')}</span>
                           <span className="split-pill-val emerald">{human(migratableBytes)}</span>
                         </button>
                         <button className="split-pill" type="button" onClick={() => handleSelectTab('clean')}>
-                          <span className="split-pill-label">可一键安全清理 (L1)</span>
-                          <span className="split-pill-val">{report ? human(cleanableBytes) : '待扫描'}</span>
+                          <span className="split-pill-label">{t('hub.cleanableLabel')}</span>
+                          <span className="split-pill-val">
+                            {report ? human(cleanableBytes) : t('hub.pendingScan')}
+                          </span>
                         </button>
                       </div>
                       <div style={{ display: 'flex', gap: 8 }}>
@@ -758,7 +809,7 @@ export const App: React.FC = () => {
                           style={{ flex: 1 }}
                           onClick={() => handleSelectTab('migrate')}
                         >
-                          <span>进入无损搬家</span>
+                          <span>{t('hub.enterMigrate')}</span>
                           <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
                             <path d="M3.5 8h9m0 0-3.5-3.5M12.5 8 9 11.5" />
                           </svg>
@@ -766,10 +817,10 @@ export const App: React.FC = () => {
                         <button
                           className="btn ghost"
                           type="button"
-                          title="生成零路径脱敏体检战报图"
+                          title={t('hub.shareCardTitle')}
                           onClick={() => setShareOpen(true)}
                         >
-                          战报卡
+                          {t('hub.shareCard')}
                         </button>
                       </div>
                     </div>
@@ -778,9 +829,11 @@ export const App: React.FC = () => {
                   {/* Interactive Space Allocation Bar */}
                   <div className="panel">
                     <div className="panel-head">
-                      <span className="panel-title">开发与 AI 空间分布透视</span>
+                      <span className="panel-title">{t('hub.allocTitle')}</span>
                       <span className="panel-meta">
-                        {allocTotal > 0 ? `已识别开发与 AI 占用 ${human(allocTotal)} · 点击图例直达治理` : '等待扫描以汇总分布'}
+                        {allocTotal > 0
+                          ? t('hub.allocMeta', { size: human(allocTotal) })
+                          : t('hub.allocMetaEmpty')}
                       </span>
                     </div>
                     <div className="alloc-bar">
@@ -802,7 +855,7 @@ export const App: React.FC = () => {
                     </div>
                     <div className="alloc-legend">
                       {allocTotal === 0 ? (
-                        <span className="panel-meta">暂无可统计的开发与 AI 重资产，点击右上角「全盘扫描」。</span>
+                        <span className="panel-meta">{t('hub.allocEmpty')}</span>
                       ) : (
                         allocBuckets
                           .filter((b) => b.bytes > 0)
@@ -830,27 +883,29 @@ export const App: React.FC = () => {
                   {/* Top Heavy Assets Preview */}
                   <div className="panel">
                     <div className="panel-head">
-                      <span className="panel-title">系统盘重资产无损迁出 · Top 推荐</span>
+                      <span className="panel-title">{t('hub.topMigrateTitle')}</span>
                       <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
                         <select
                           className="select"
-                          aria-label="目标磁盘"
+                          aria-label={t('hub.targetDriveAria')}
                           value={targetDrive}
                           onChange={(e) => setTargetDrive(e.target.value)}
                         >
                           {nonSysDrives.length === 0 ? (
-                            <option value="">未检测到非系统数据盘</option>
+                            <option value="">{t('hub.noNonSysDrive')}</option>
                           ) : (
-                            nonSysDrives.map((d) => (
-                              <option key={d.letter} value={d.letter}>
-                                {d.letter}
-                                {d.letter.startsWith('/') ? '/DevClean-Migrated' : '\\DevClean-Migrated'} (可用 {human(d.free_bytes)})
-                              </option>
-                            ))
+                            nonSysDrives.map((d) => {
+                              const path = `${d.letter}${d.letter.startsWith('/') ? '/DevClean-Migrated' : '\\DevClean-Migrated'}`;
+                              return (
+                                <option key={d.letter} value={d.letter}>
+                                  {t('hub.driveFreeOption', { path, free: human(d.free_bytes) })}
+                                </option>
+                              );
+                            })
                           )}
                         </select>
                         <button className="btn sm ghost" type="button" onClick={() => handleSelectTab('migrate')}>
-                          查看全部
+                          {t('common.viewAll')}
                         </button>
                       </div>
                     </div>
@@ -861,7 +916,7 @@ export const App: React.FC = () => {
                           <div className="skeleton-row" />
                         </>
                       ) : assets.length === 0 ? (
-                        <div className="empty-box">未检测到需要搬家的重型开发或 AI 模型目录。</div>
+                        <div className="empty-box">{t('hub.noHeavyAssets')}</div>
                       ) : (
                         assets.slice(0, 5).map((a) => (
                           <MigrationRow
@@ -871,7 +926,7 @@ export const App: React.FC = () => {
                             migrating={migrating}
                             onMigrate={handleMigrateAsset}
                             onRollback={handleRollbackMigration}
-                            onCopyEnv={(cmd) => handleCopyText(cmd, '环境变量命令已复制')}
+                            onCopyEnv={(cmd) => handleCopyText(cmd, t('hub.envCopied'))}
                           />
                         ))
                       )}
@@ -880,7 +935,7 @@ export const App: React.FC = () => {
                 </section>
               )}
 
-              {/* ══════════ VIEW 2: 无损搬家 ══════════ */}
+              {/* ══════════ VIEW 2: LOSSLESS MIGRATE ══════════ */}
               {tab === 'migrate' && (
                 <section className="view active">
                   <div className="panel">
@@ -889,11 +944,14 @@ export const App: React.FC = () => {
                         <strong>{sysDrive ? `${sysDrive.letter} SYS` : 'SYS'}</strong>
                         <span>
                           {sysDrive
-                            ? `已用 ${sysDrive.used_percent.toFixed(1)}% · 余 ${human(sysDrive.free_bytes)}`
-                            : '系统盘重资产'}
+                            ? t('mig.conduitSys', {
+                                pct: sysDrive.used_percent.toFixed(1),
+                                free: human(sysDrive.free_bytes),
+                              })
+                            : t('mig.conduitSysFallback')}
                         </span>
                       </div>
-                      <svg className="conduit-svg" viewBox="0 0 420 26" preserveAspectRatio="none" aria-label="无损联接数据流管线">
+                      <svg className="conduit-svg" viewBox="0 0 420 26" preserveAspectRatio="none" aria-label={t('mig.conduitAria')}>
                         <line x1="0" y1="13" x2="420" y2="13" stroke="rgba(255,255,255,0.08)" strokeWidth="2" />
                         <line className="conduit-stream" x1="0" y1="13" x2="420" y2="13" />
                         <rect x="135" y="3" width="150" height="20" rx="5" fill="#12161C" stroke="rgba(16,185,129,0.45)" strokeWidth="1" />
@@ -905,9 +963,13 @@ export const App: React.FC = () => {
                         <strong>
                           {dstDrive
                             ? `${dstDrive.letter}${dstDrive.letter.startsWith('/') ? '/DevClean-Migrated' : '\\DevClean-Migrated'}`
-                            : '请选择目标盘'}
+                            : t('mig.conduitSelectTarget')}
                         </strong>
-                        <span>{dstDrive ? `目标盘可用 ${human(dstDrive.free_bytes)}` : '目标数据卷'}</span>
+                        <span>
+                          {dstDrive
+                            ? t('mig.conduitTargetFree', { free: human(dstDrive.free_bytes) })
+                            : t('mig.conduitTargetFallback')}
+                        </span>
                       </div>
                     </div>
 
@@ -915,10 +977,10 @@ export const App: React.FC = () => {
                       <div className="seg-tabs">
                         {(
                           [
-                            ['all', '全部资产'],
-                            ['ai_models', 'AI 模型与框架'],
-                            ['package_store', '包管理器仓库'],
-                            ['sdk_and_ide', 'SDK 与 IDE'],
+                            ['all', t('mig.tabAll')],
+                            ['ai_models', t('mig.tabAi')],
+                            ['package_store', t('mig.tabPkg')],
+                            ['sdk_and_ide', t('mig.tabSdk')],
                           ] as const
                         ).map(([k, lbl]) => (
                           <button
@@ -932,35 +994,37 @@ export const App: React.FC = () => {
                         ))}
                       </div>
                       <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-                        <span className="panel-meta">目标盘:</span>
+                        <span className="panel-meta">{t('mig.targetLabel')}</span>
                         <select
                           className="select"
-                          aria-label="选择搬家目标盘"
+                          aria-label={t('mig.targetSelectAria')}
                           value={targetDrive}
                           onChange={(e) => setTargetDrive(e.target.value)}
                         >
                           {nonSysDrives.length === 0 ? (
-                            <option value="">未检测到非系统数据盘</option>
+                            <option value="">{t('hub.noNonSysDrive')}</option>
                           ) : (
-                            nonSysDrives.map((d) => (
-                              <option key={d.letter} value={d.letter}>
-                                {d.letter}
-                                {d.letter.startsWith('/') ? '/DevClean-Migrated' : '\\DevClean-Migrated'} (可用 {human(d.free_bytes)})
-                              </option>
-                            ))
+                            nonSysDrives.map((d) => {
+                              const path = `${d.letter}${d.letter.startsWith('/') ? '/DevClean-Migrated' : '\\DevClean-Migrated'}`;
+                              return (
+                                <option key={d.letter} value={d.letter}>
+                                  {t('hub.driveFreeOption', { path, free: human(d.free_bytes) })}
+                                </option>
+                              );
+                            })
                           )}
                         </select>
                         <button
                           className="btn sm ghost"
                           type="button"
                           onClick={async () => {
-                            setStatusPill({ text: '正在探测重资产…', tone: 'amber' });
+                            setStatusPill({ key: 'status.probingAssets', tone: 'amber' });
                             await refreshMigration();
-                            setStatusPill({ text: '就绪 · 只读探测', tone: 'emerald' });
-                            showToast('磁盘与重资产探测已刷新');
+                            setStatusPill({ key: 'status.ready', tone: 'emerald' });
+                            showToast(t('mig.refreshedToast'));
                           }}
                         >
-                          刷新探测
+                          {t('common.refreshProbe')}
                         </button>
                       </div>
                     </div>
@@ -969,7 +1033,7 @@ export const App: React.FC = () => {
                       {migration === null ? (
                         <div className="skeleton-row" />
                       ) : filteredAssets.length === 0 ? (
-                        <div className="empty-box">当前分类下未发现可迁出资产。</div>
+                        <div className="empty-box">{t('mig.emptyCategory')}</div>
                       ) : (
                         filteredAssets.map((a) => (
                           <MigrationRow
@@ -979,7 +1043,7 @@ export const App: React.FC = () => {
                             migrating={migrating}
                             onMigrate={handleMigrateAsset}
                             onRollback={handleRollbackMigration}
-                            onCopyEnv={(cmd) => handleCopyText(cmd, '环境变量命令已复制')}
+                            onCopyEnv={(cmd) => handleCopyText(cmd, t('hub.envCopied'))}
                           />
                         ))
                       )}
@@ -990,10 +1054,10 @@ export const App: React.FC = () => {
                   <div className="panel">
                     <div className="panel-head">
                       <div>
-                        <span className="panel-title">自定义目录无损搬家</span>
+                        <span className="panel-title">{t('pro.customTitle')}</span>
                         <span className="tag emerald" style={{ marginLeft: 8 }}>PRO</span>
                       </div>
-                      <span className="panel-meta">支持 ComfyUI / 微信 / 自定义模型目录 · 自动拦截系统盘根与 L3 目录</span>
+                      <span className="panel-meta">{t('pro.customMeta')}</span>
                     </div>
                     <div style={{ display: 'flex', gap: 10 }}>
                       <input
@@ -1002,7 +1066,7 @@ export const App: React.FC = () => {
                         style={{ flex: 1 }}
                         value={customDir}
                         onChange={(e) => setCustomDir(e.target.value)}
-                        placeholder="输入要无损迁出的绝对目录路径（如 C:\Users\you\ComfyUI\models）"
+                        placeholder={t('pro.customPlaceholder')}
                       />
                       <button
                         className="btn primary"
@@ -1010,24 +1074,26 @@ export const App: React.FC = () => {
                         disabled={!customDir.trim() || !targetDrive || migrating}
                         onClick={() => {
                           if (!isPro) {
-                            setProModalFeature('自定义目录无损搬家');
+                            setProModalFeature(t('pro.customFeature'));
                             return;
                           }
                           const src = customDir.trim();
                           setConfirmModal({
-                            title: '确认自定义目录无损搬家',
+                            title: t('pro.customConfirmTitle'),
                             body: (
                               <div>
-                                将把 <span className="mono" style={{ color: 'var(--ink)' }}>{src}</span> 无损迁至{' '}
-                                <span className="mono" style={{ color: 'var(--emerald-bright)' }}>{targetDrive}</span>{' '}
-                                并在原路径建立目录联接（带 SHA-256 清单与一键回迁）。
+                                {t('pro.customConfirmBody1')}
+                                <span className="mono" style={{ color: 'var(--ink)' }}>{src}</span>
+                                {t('pro.customConfirmBody2')}
+                                <span className="mono" style={{ color: 'var(--emerald-bright)' }}>{targetDrive}</span>
+                                {t('pro.customConfirmBody3')}
                               </div>
                             ),
-                            confirmText: '开始搬家',
+                            confirmText: t('pro.customConfirmBtn'),
                             onConfirm: async () => {
                               setConfirmModal(null);
                               setMigrating(true);
-                              setMigrateTitle(`自定义目录无损搬家 · ${src}`);
+                              setMigrateTitle(t('pro.customProgressTitle', { path: src }));
                               setRailPct(5);
                               try {
                                 await ipcCall('migrate_custom_dir', { sourcePath: src, targetDrive });
@@ -1041,7 +1107,7 @@ export const App: React.FC = () => {
                           });
                         }}
                       >
-                        无损迁出
+                        {t('pro.customBtn')}
                       </button>
                     </div>
                   </div>
@@ -1050,13 +1116,16 @@ export const App: React.FC = () => {
                   <div className="panel">
                     <div className="panel-head">
                       <div>
-                        <span className="panel-title">同模型多份重复权重侦测（GGUF / Safetensors）</span>
+                        <span className="panel-title">{t('pro.dedupTitle')}</span>
                         <span className="tag emerald" style={{ marginLeft: 8 }}>PRO</span>
                       </div>
                       <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
                         {dedupReport && (
                           <span className="panel-meta">
-                            已扫 {dedupReport.files_scanned} 文件 · 重复浪费 {human(dedupReport.total_wasted_bytes)}
+                            {t('pro.dedupStats', {
+                              files: dedupReport.files_scanned,
+                              wasted: human(dedupReport.total_wasted_bytes),
+                            })}
                           </span>
                         )}
                         <button
@@ -1070,8 +1139,11 @@ export const App: React.FC = () => {
                               setDedupReport(rep);
                               showToast(
                                 rep.groups.length
-                                  ? `发现 ${rep.groups.length} 组重复大模型权重，可省 ${human(rep.total_wasted_bytes)}`
-                                  : '未发现重复下载的大模型权重',
+                                  ? t('pro.dedupFoundToast', {
+                                      count: rep.groups.length,
+                                      size: human(rep.total_wasted_bytes),
+                                    })
+                                  : t('pro.dedupCleanToast'),
                               );
                             } catch (err) {
                               showErr(err);
@@ -1080,59 +1152,81 @@ export const App: React.FC = () => {
                             }
                           }}
                         >
-                          {dedupLoading ? '指纹比对中…' : '扫描重复大模型'}
+                          {dedupLoading ? t('pro.dedupScanning') : t('pro.dedupScanBtn')}
                         </button>
                       </div>
                     </div>
                     <div className="row-list">
                       {!dedupReport ? (
-                        <div className="empty-box">
-                          一键跨 Ollama / LM Studio / HuggingFace / ModelScope 比对 64MB+ 权重文件头尾 SHA-256 指纹（只读扫描，绝不误删）。
-                        </div>
+                        <div className="empty-box">{t('pro.dedupEmpty')}</div>
                       ) : dedupReport.groups.length === 0 ? (
-                        <div className="empty-box">干干净净：未在本地 AI 模型仓库中发现重复存储的权重文件。</div>
+                        <div className="empty-box">{t('pro.dedupNone')}</div>
                       ) : (
                         dedupReport.groups.map((g) => (
                           <div className="pipe-row" key={g.fingerprint} style={{ gridTemplateColumns: '1fr 1.6fr 120px' }}>
                             <div>
                               <div className="pipe-title mono">
                                 <span>FP:{g.fingerprint.slice(0, 10)}</span>
-                                <span className="tag amber">{g.copies.length} 份重复</span>
+                                <span className="tag amber">{t('pro.dedupCopies', { count: g.copies.length })}</span>
                               </div>
-                              <div className="pipe-desc">单份 {human(g.size_bytes)}</div>
+                              <div className="pipe-desc">{t('pro.dedupSingleSize', { size: human(g.size_bytes) })}</div>
                             </div>
                             <div className="pipe-flow">
                               {isPro ? (
                                 g.copies.map((c) => (
                                   <div
-                                    className="pipe-path"
                                     key={c.path}
-                                    title={`点击复制路径: ${c.path}`}
-                                    style={{ cursor: 'pointer' }}
-                                    onClick={() => handleCopyText(c.path, '重复权重路径已复制')}
+                                    style={{ display: 'flex', alignItems: 'center', gap: 6, minWidth: 0 }}
                                   >
-                                    [{c.provider}] {c.path}
+                                    <div
+                                      className="pipe-path"
+                                      title={t('pro.dedupCopyPathTitle', { path: c.path })}
+                                      style={{ cursor: 'pointer', flex: 1, minWidth: 0 }}
+                                      onClick={() => handleCopyText(c.path, t('pro.dedupPathCopied'))}
+                                    >
+                                      [{c.provider}] {c.path}
+                                    </div>
+                                    <button
+                                      className="env-btn"
+                                      type="button"
+                                      style={{ flexShrink: 0 }}
+                                      onClick={() => handleCopyText(c.path, t('pro.dedupPathCopied'))}
+                                    >
+                                      {t('pro.dedupCopyBtn')}
+                                    </button>
+                                    <button
+                                      className="env-btn"
+                                      type="button"
+                                      style={{ flexShrink: 0 }}
+                                      onClick={() =>
+                                        ipcCall('reveal_model_location', { path: c.path }).catch(showErr)
+                                      }
+                                    >
+                                      {t('pro.dedupOpenFolder')}
+                                    </button>
                                   </div>
                                 ))
                               ) : (
                                 <>
                                   <div className="pipe-path">
-                                    分布于：{g.copies.map((c) => c.provider).join(' / ')}（完整路径需 Pro 解锁）
+                                    {t('pro.dedupSpread', {
+                                      providers: g.copies.map((c) => c.provider).join(' / '),
+                                    })}
                                   </div>
                                   <button
                                     className="env-btn"
                                     type="button"
                                     style={{ width: 'fit-content', marginTop: 2 }}
-                                    onClick={() => setProModalFeature('重复大模型完整路径定位')}
+                                    onClick={() => setProModalFeature(t('pro.dedupFeature'))}
                                   >
-                                    解锁 Pro 查看完整路径与去重
+                                    {t('pro.dedupUnlockBtn')}
                                   </button>
                                 </>
                               )}
                             </div>
                             <div className="pipe-size" style={{ color: 'var(--amber-bright)' }}>
                               -{human(g.wasted_bytes)}
-                              <small>可省空间</small>
+                              <small>{t('pro.dedupSaveable')}</small>
                             </div>
                           </div>
                         ))
@@ -1142,7 +1236,7 @@ export const App: React.FC = () => {
                 </section>
               )}
 
-              {/* ══════════ VIEW 3: 极速清理 ══════════ */}
+              {/* ══════════ VIEW 3: SMART CLEAN ══════════ */}
               {tab === 'clean' && (
                 <section className="view active">
                   <div className="panel">
@@ -1151,10 +1245,10 @@ export const App: React.FC = () => {
                         <div className="seg-tabs">
                           {(
                             [
-                              ['all', '全部'],
-                              ['L1', 'L1 安全直清'],
-                              ['L2', 'L2 复核产物'],
-                              ['L3', 'L3 硬保护'],
+                              ['all', t('clean.tabAll')],
+                              ['L1', t('clean.tabL1')],
+                              ['L2', t('clean.tabL2')],
+                              ['L3', t('clean.tabL3')],
                             ] as const
                           ).map(([k, lbl]) => (
                             <button
@@ -1170,7 +1264,7 @@ export const App: React.FC = () => {
                         <input
                           className="input"
                           type="search"
-                          placeholder="筛选工具或路径…"
+                          placeholder={t('clean.searchPlaceholder')}
                           style={{ width: 180 }}
                           value={cleanSearch}
                           onChange={(e) => setCleanSearch(e.target.value)}
@@ -1179,7 +1273,10 @@ export const App: React.FC = () => {
 
                       <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
                         <span className="mono" style={{ fontSize: 12, color: 'var(--ash)' }}>
-                          已选 {selectedClean.size} 项 · {human(selectedCleanBytes)}
+                          {t('clean.selectedSummary', {
+                            count: selectedClean.size,
+                            size: human(selectedCleanBytes),
+                          })}
                         </span>
                         <button
                           className="btn sm ghost"
@@ -1191,10 +1288,10 @@ export const App: React.FC = () => {
                               if (c.level === 'L1' && !c.blocked_reason) next.add(c.id);
                             });
                             setSelectedClean(next);
-                            showToast('已勾选全部 L1 安全可重建缓存');
+                            showToast(t('clean.selectAllL1Toast'));
                           }}
                         >
-                          一键全选 L1
+                          {t('clean.selectAllL1')}
                         </button>
                         <button
                           className="btn sm primary"
@@ -1202,16 +1299,16 @@ export const App: React.FC = () => {
                           disabled={selectedClean.size === 0}
                           onClick={handleRunClean}
                         >
-                          移入隔离区
+                          {t('clean.quarantineBtn')}
                         </button>
                       </div>
                     </div>
 
                     <div className="row-list" style={{ marginTop: 12 }}>
                       {!report?.candidates?.length ? (
-                        <div className="empty-box">点击右上角「全盘扫描」以发现可清理的缓存与构建产物。</div>
+                        <div className="empty-box">{t('clean.emptyNoScan')}</div>
                       ) : filteredClean.length === 0 ? (
-                        <div className="empty-box">没有匹配当前筛选条件的候选项。</div>
+                        <div className="empty-box">{t('clean.emptyNoMatch')}</div>
                       ) : (
                         filteredClean.map((c) => {
                           const selectable = c.level !== 'L3' && !c.blocked_reason;
@@ -1233,20 +1330,24 @@ export const App: React.FC = () => {
                                 <div className="pipe-title">
                                   <span>{c.tool}</span>
                                   {c.level === 'L1' ? (
-                                    <span className="tag emerald">L1 安全</span>
+                                    <span className="tag emerald">{t('clean.tagL1')}</span>
                                   ) : c.level === 'L2' ? (
-                                    <span className="tag amber">L2 复核</span>
+                                    <span className="tag amber">{t('clean.tagL2')}</span>
                                   ) : (
-                                    <span className="tag crimson">L3 硬保护</span>
+                                    <span className="tag crimson">{t('clean.tagL3')}</span>
                                   )}
                                   {c.blocked_reason && <span className="tag amber">{c.blocked_reason}</span>}
                                 </div>
                                 <div className="pipe-path" title={c.path}>{c.path}</div>
-                                {c.rebuild_hint && <div className="pipe-desc">重建代价：{c.rebuild_hint}</div>}
+                                {c.rebuild_hint && (
+                                  <div className="pipe-desc">
+                                    {t('clean.rebuildCost', { hint: c.rebuild_hint })}
+                                  </div>
+                                )}
                               </div>
                               <div className="pipe-size">
                                 {human(c.size_physical)}
-                                <small>物理释放</small>
+                                <small>{t('clean.physicalRelease')}</small>
                               </div>
                               <div className="pipe-action">
                                 <span className="mono" style={{ fontSize: 11, color: 'var(--steel)' }}>{c.rule_id}</span>
@@ -1260,20 +1361,20 @@ export const App: React.FC = () => {
                 </section>
               )}
 
-              {/* ══════════ VIEW 4: 项目与环境 ══════════ */}
+              {/* ══════════ VIEW 4: PROJECTS & ENV ══════════ */}
               {tab === 'projects' && (
                 <section className="view active">
                   <div className="two-col">
                     <div className="panel">
                       <div className="panel-head">
-                        <span className="panel-title">WSL2 虚拟盘 (只读探测)</span>
+                        <span className="panel-title">{t('env.wslTitle')}</span>
                         <span className="panel-meta">{envReport ? human(envReport.wsl.total_bytes) : '—'}</span>
                       </div>
                       <div className="row-list">
                         {!envReport ? (
-                          <div className="empty-box">正在探测 WSL2 发行版…</div>
+                          <div className="empty-box">{t('env.wslProbing')}</div>
                         ) : !envReport.wsl.distros?.length ? (
-                          <div className="empty-box">{envReport.wsl.note || '未检测到 WSL2 发行版'}</div>
+                          <div className="empty-box">{localizeBackendNote(envReport.wsl.note) || t('env.wslEmpty')}</div>
                         ) : (
                           <>
                             {envReport.wsl.distros.map((d) => (
@@ -1292,9 +1393,9 @@ export const App: React.FC = () => {
                               <button
                                 className="btn sm ghost"
                                 type="button"
-                                onClick={() => handleCopyText('wsl --shutdown', '安全命令已复制')}
+                                onClick={() => handleCopyText('wsl --shutdown', t('env.cmdCopied'))}
                               >
-                                复制
+                                {t('common.copy')}
                               </button>
                             </div>
                           </>
@@ -1304,28 +1405,31 @@ export const App: React.FC = () => {
 
                     <div className="panel">
                       <div className="panel-head">
-                        <span className="panel-title">Docker 磁盘占用 (只读探测)</span>
+                        <span className="panel-title">{t('env.dockerTitle')}</span>
                         <span className="panel-meta">
                           {envReport
-                            ? `总计 ${human(envReport.docker.total_bytes)} · 可回收 ${human(envReport.docker.reclaimable_bytes)}`
+                            ? t('env.dockerMeta', {
+                                total: human(envReport.docker.total_bytes),
+                                reclaimable: human(envReport.docker.reclaimable_bytes),
+                              })
                             : '—'}
                         </span>
                       </div>
                       <div className="row-list">
                         {!envReport ? (
-                          <div className="empty-box">正在探测 Docker 镜像与构建缓存…</div>
+                          <div className="empty-box">{t('env.dockerProbing')}</div>
                         ) : !envReport.docker.items?.length ? (
-                          <div className="empty-box">{envReport.docker.note || '未检测到运行中的 Docker'}</div>
+                          <div className="empty-box">{localizeBackendNote(envReport.docker.note) || t('env.dockerEmpty')}</div>
                         ) : (
                           <>
                             {envReport.docker.items.map((it) => (
                               <div className="pipe-row" key={it.kind} style={{ gridTemplateColumns: '1fr 120px' }}>
                                 <div className="pipe-title">
-                                  {it.kind} <span className="tag">{it.total_count} 项</span>
+                                  {it.kind} <span className="tag">{t('env.itemsCount', { count: it.total_count })}</span>
                                 </div>
                                 <div className="pipe-size">
                                   {it.size_text}
-                                  <small>可回收 {it.reclaimable_text}</small>
+                                  <small>{t('env.reclaimableSmall', { val: it.reclaimable_text })}</small>
                                 </div>
                               </div>
                             ))}
@@ -1334,9 +1438,9 @@ export const App: React.FC = () => {
                               <button
                                 className="btn sm ghost"
                                 type="button"
-                                onClick={() => handleCopyText('docker builder prune -af', '安全命令已复制')}
+                                onClick={() => handleCopyText('docker builder prune -af', t('env.cmdCopied'))}
                               >
-                                复制
+                                {t('common.copy')}
                               </button>
                             </div>
                           </>
@@ -1348,13 +1452,13 @@ export const App: React.FC = () => {
                   <div className="panel">
                     <div className="panel-head">
                       <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
-                        <span className="panel-title">本地工程与孤儿 Git Worktree</span>
+                        <span className="panel-title">{t('proj.title')}</span>
                         <div className="seg-tabs">
                           {(
                             [
-                              ['all', '全部'],
-                              ['worktree', 'Worktree'],
-                              ['dormant', '长期未活跃'],
+                              ['all', t('proj.tabAll')],
+                              ['worktree', t('proj.tabWorktree')],
+                              ['dormant', t('proj.tabDormant')],
                             ] as const
                           ).map(([k, lbl]) => (
                             <button
@@ -1369,28 +1473,31 @@ export const App: React.FC = () => {
                         </div>
                         <span className="panel-meta">
                           {projectResult
-                            ? `已发现 ${projectResult.projects.length} 个工程 · 当前显示 ${filteredProjects.length}`
-                            : '只读画像 · 绝不删除源码'}
+                            ? t('proj.metaFound', {
+                                total: projectResult.projects.length,
+                                shown: filteredProjects.length,
+                              })
+                            : t('proj.metaDefault')}
                         </span>
                       </div>
                       <button
                         className="btn sm"
                         type="button"
                         onClick={async () => {
-                          setStatusPill({ text: '正在扫描本地工程…', tone: 'amber' });
+                          setStatusPill({ key: 'status.projectsScanning', tone: 'amber' });
                           setRailPct(null);
                           await ipcCall('scan_projects', { roots: null }).catch(showErr);
                         }}
                       >
-                        扫描工程目录
+                        {t('proj.scanBtn')}
                       </button>
                     </div>
 
                     <div className="row-list">
                       {!projectResult ? (
-                        <div className="empty-box">点击「扫描工程目录」自动识别本地项目与 Agent 遗留的孤儿 Worktree。</div>
+                        <div className="empty-box">{t('proj.emptyNoScan')}</div>
                       ) : filteredProjects.length === 0 ? (
-                        <div className="empty-box">当前筛选条件下无匹配工程。</div>
+                        <div className="empty-box">{t('proj.emptyNoMatch')}</div>
                       ) : (
                         filteredProjects.slice(0, 80).map((p) => (
                           <div className="pipe-row" key={p.path} style={{ gridTemplateColumns: '1.25fr 0.85fr 100px 180px' }}>
@@ -1403,22 +1510,24 @@ export const App: React.FC = () => {
                                   <span className="tag">Git Repo</span>
                                 )}
                                 {p.suggestion === 'OrphanWorktree' ? (
-                                  <span className="tag crimson">孤儿 Worktree</span>
+                                  <span className="tag crimson">{t('proj.orphanTag')}</span>
                                 ) : p.suggestion === 'ReviewRecommended' ? (
-                                  <span className="tag amber">长期未活跃</span>
+                                  <span className="tag amber">{t('proj.dormantTag')}</span>
                                 ) : (
-                                  <span className="tag emerald">活跃</span>
+                                  <span className="tag emerald">{t('proj.activeTag')}</span>
                                 )}
                               </div>
                               <div className="pipe-path">{p.path}</div>
                             </div>
                             <div className="pipe-path">
-                              {p.worktree_branch ? `分支: ${p.worktree_branch}` : (p.kind || '—')}
+                              {p.worktree_branch
+                                ? t('proj.branchPrefix', { branch: p.worktree_branch })
+                                : p.kind || '—'}
                             </div>
                             <div className="pipe-size">
                               {human(p.total_size)}
                               {p.rebuildable_size > 0 && (
-                                <small>可重建 {human(p.rebuildable_size)}</small>
+                                <small>{t('proj.rebuildable', { size: human(p.rebuildable_size) })}</small>
                               )}
                             </div>
                             <div className="pipe-action" style={{ gap: 6 }}>
@@ -1430,21 +1539,21 @@ export const App: React.FC = () => {
                                   setCleanSearch(p.name);
                                   handleSelectTab('clean');
                                   if (!report) {
-                                    showToast(`已定位项目「${p.name}」，正在扫描可重建产物…`);
+                                    showToast(t('proj.harvestScanToast', { name: p.name }));
                                     startFullScan();
                                   } else {
-                                    showToast(`已筛选项目「${p.name}」的 L2 可重建产物（源码安全不受影响）`);
+                                    showToast(t('proj.harvestFilterToast', { name: p.name }));
                                   }
                                 }}
                               >
-                                收割产物
+                                {t('proj.harvestBtn')}
                               </button>
                               <button
                                 className="btn sm ghost"
                                 type="button"
                                 onClick={() => ipcCall('open_project_location', { path: p.path }).catch(() => {})}
                               >
-                                打开
+                                {t('common.open')}
                               </button>
                             </div>
                           </div>
@@ -1455,29 +1564,64 @@ export const App: React.FC = () => {
                 </section>
               )}
 
-              {/* ══════════ VIEW 5: 审计与回滚 ══════════ */}
+              {/* ══════════ VIEW 5: AUDIT & ROLLBACK ══════════ */}
               {tab === 'audit' && (
                 <section className="view active">
                   <div className="panel">
                     <div className="panel-head">
-                      <span className="panel-title">无损搬家清单 (目录联接 · 一键回迁)</span>
-                      <span className="panel-meta">SHA-256 完整性防篡改校验</span>
+                      <div>
+                        <span className="panel-title">{t('audit.migTitle')}</span>
+                        <span className="panel-meta" style={{ marginLeft: 10 }}>{t('audit.migMeta')}</span>
+                      </div>
+                      <button
+                        className="btn sm ghost"
+                        type="button"
+                        onClick={() => {
+                          if (!isPro) {
+                            setProModalFeature(t('audit.exportFeature'));
+                            return;
+                          }
+                          const payload = {
+                            exported_at: new Date().toISOString(),
+                            app_version: status?.app_version ?? '0.1.0',
+                            ruleset_version: status?.ruleset_version ?? '1.3.0',
+                            license_tier: status?.license?.tier ?? 'pro',
+                            migrations: manifests,
+                            quarantine_batches: batches,
+                          };
+                          const blob = new Blob([JSON.stringify(payload, null, 2)], {
+                            type: 'application/json',
+                          });
+                          const url = URL.createObjectURL(blob);
+                          const link = document.createElement('a');
+                          link.href = url;
+                          link.download = `devclean-audit-${new Date().toISOString().slice(0, 10)}.json`;
+                          link.click();
+                          URL.revokeObjectURL(url);
+                          showToast(t('audit.exportedToast'));
+                        }}
+                      >
+                        <span>{t('audit.exportBtn')}</span>
+                        {!isPro && <span className="tag emerald" style={{ fontSize: 9, padding: '0 4px' }}>PRO</span>}
+                      </button>
                     </div>
                     <div className="row-list">
                       {manifests.length === 0 ? (
-                        <div className="empty-box">暂无无损搬家记录。所有通过 DevClean 迁出的目录均会在此留下 SHA-256 校验清单。</div>
+                        <div className="empty-box">{t('audit.migEmpty')}</div>
                       ) : (
-                        manifests.map((m) => (
+                        manifests.map((m) => {
+                          const locName = localizeAsset(m.asset_id, m.asset_name).name;
+                          return (
                           <div className="pipe-row" key={m.id}>
                             <div style={{ minWidth: 0 }}>
                               <div className="pipe-title">
-                                <span>{m.asset_name}</span>
+                                <span>{locName}</span>
                                 {m.state === 'Migrated' ? (
-                                  <span className="tag emerald">已联接 · 可回迁</span>
+                                  <span className="tag emerald">{t('audit.stateMigrated')}</span>
                                 ) : m.state === 'RolledBack' ? (
-                                  <span className="tag">已回迁</span>
+                                  <span className="tag">{t('audit.stateRolledBack')}</span>
                                 ) : (
-                                  <span className="tag crimson">已中止</span>
+                                  <span className="tag crimson">{t('audit.stateAborted')}</span>
                                 )}
                               </div>
                               <div className="pipe-desc mono">SHA-256: {m.sha256.slice(0, 16)}…</div>
@@ -1495,28 +1639,29 @@ export const App: React.FC = () => {
                                   className="btn sm ghost"
                                   type="button"
                                   disabled={migrating}
-                                  onClick={() => handleRollbackMigration(m.id, m.asset_name)}
+                                  onClick={() => handleRollbackMigration(m.id, locName)}
                                 >
-                                  一键回迁
+                                  {t('mig.rollbackBtn')}
                                 </button>
                               ) : (
                                 <span className="panel-meta">—</span>
                               )}
                             </div>
                           </div>
-                        ))
+                          );
+                        })
                       )}
                     </div>
                   </div>
 
                   <div className="panel">
                     <div className="panel-head">
-                      <span className="panel-title">隔离区清理批次 (整批撤销 / 彻底释放空间)</span>
-                      <span className="panel-meta">移入隔离区后需点击「彻底释放」才真正返还磁盘容量</span>
+                      <span className="panel-title">{t('audit.batchTitle')}</span>
+                      <span className="panel-meta">{t('audit.batchMeta')}</span>
                     </div>
                     <div className="row-list">
                       {batches.length === 0 ? (
-                        <div className="empty-box">暂无隔离区批次记录。</div>
+                        <div className="empty-box">{t('audit.batchEmpty')}</div>
                       ) : (
                         batches.map((b) => {
                           const bid = b.batch_id || 'unknown';
@@ -1530,20 +1675,20 @@ export const App: React.FC = () => {
                                 <div className="pipe-title mono">
                                   <span>{bid.slice(0, 12)}</span>
                                   {isAct ? (
-                                    <span className="tag amber">隔离中 · 待释放</span>
+                                    <span className="tag amber">{t('audit.batchActive')}</span>
                                   ) : b.status === 'RolledBack' ? (
-                                    <span className="tag emerald">已整批撤销</span>
+                                    <span className="tag emerald">{t('audit.batchRolledBack')}</span>
                                   ) : b.status === 'Purged' ? (
-                                    <span className="tag">已彻底释放</span>
+                                    <span className="tag">{t('audit.batchPurged')}</span>
                                   ) : (
                                     <span className="tag crimson">{b.status}</span>
                                   )}
                                 </div>
                                 <div className="pipe-desc">
-                                  {itemCount} 个项目 · {b.created_at ? b.created_at.slice(0, 19).replace('T', ' ') : ''}
+                                  {t('audit.batchItems', { count: itemCount })} · {b.created_at ? b.created_at.slice(0, 19).replace('T', ' ') : ''}
                                 </div>
                               </div>
-                              <div className="pipe-path">SHA-256 清单保护</div>
+                              <div className="pipe-path">{t('audit.shaProtected')}</div>
                               <div className="pipe-size">{human(bytes)}</div>
                               <div className="pipe-action" style={{ gap: 6 }}>
                                 {isAct ? (
@@ -1553,44 +1698,44 @@ export const App: React.FC = () => {
                                       type="button"
                                       onClick={async () => {
                                         await ipcCall('restore', { batchId: bid }).catch(showErr);
-                                        showToast('批次已整批撤销恢复');
+                                        showToast(t('audit.undoToast'));
                                         refreshAudit();
                                       }}
                                     >
-                                      撤销
+                                      {t('audit.undoBtn')}
                                     </button>
                                     <button
                                       className="btn sm danger"
                                       type="button"
                                       onClick={() =>
                                         setConfirmModal({
-                                          title: '彻底释放隔离区空间',
+                                          title: t('audit.purgeTitle'),
                                           body: (
                                             <div>
-                                              此操作不可逆，将永久删除隔离区备份并立即向磁盘返还{' '}
+                                              {t('audit.purgeBody1')}
                                               <span className="mono" style={{ color: 'var(--emerald-bright)' }}>
                                                 {human(bytes)}
-                                              </span>{' '}
-                                              空间。
+                                              </span>
+                                              {t('audit.purgeBody2')}
                                             </div>
                                           ),
-                                          confirmText: '彻底释放空间',
+                                          confirmText: t('audit.purgeConfirmBtn'),
                                           danger: true,
                                           requirePurge: true,
                                           onConfirm: async () => {
                                             setConfirmModal(null);
                                             await ipcCall('purge_batch', { batchId: bid, confirm: 'PURGE' }).catch(showErr);
-                                            showToast(`已永久释放 ${human(bytes)} 磁盘空间`);
+                                            showToast(t('audit.purgedToast', { size: human(bytes) }));
                                             await Promise.all([refreshAudit(), refreshMigration()]);
                                           },
                                         })
                                       }
                                     >
-                                      彻底释放
+                                      {t('audit.purgeBtn')}
                                     </button>
                                   </>
                                 ) : (
-                                  <span className="panel-meta">已完成</span>
+                                  <span className="panel-meta">{t('common.completed')}</span>
                                 )}
                               </div>
                             </div>
@@ -1617,7 +1762,7 @@ export const App: React.FC = () => {
       />
       <ProUpgradeModal
         open={proModalFeature !== null}
-        featureName={proModalFeature ?? '深度治理'}
+        featureName={proModalFeature ?? t('pro.deepGovFallback')}
         onClose={() => setProModalFeature(null)}
         onActivated={(lic) =>
           setStatus((prev) => (prev ? { ...prev, license: lic } : prev))

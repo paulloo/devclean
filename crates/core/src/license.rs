@@ -201,6 +201,14 @@ pub fn activate_license_key(cfg: &Config, key: &str) -> Result<LicenseStatus> {
     Ok(status)
 }
 
+pub fn deactivate_license_key(cfg: &Config) -> Result<LicenseStatus> {
+    let path = license_file_path(cfg);
+    if path.exists() {
+        fs::remove_file(path)?;
+    }
+    Ok(LicenseStatus::default())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

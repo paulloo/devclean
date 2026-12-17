@@ -29,14 +29,14 @@ fn main() {
         .manage(service)
         .setup(|app| {
             // System Tray with quick read-only check & restore window actions
-            let show_item = MenuItem::with_id(app, "show", "打开 DevClean 驾驶舱", true, None::<&str>)?;
-            let check_item = MenuItem::with_id(app, "check", "立即巡检磁盘水位 (只读)", true, None::<&str>)?;
-            let quit_item = MenuItem::with_id(app, "quit", "退出 DevClean", true, None::<&str>)?;
+            let show_item = MenuItem::with_id(app, "show", "Open DevClean Cockpit", true, None::<&str>)?;
+            let check_item = MenuItem::with_id(app, "check", "Check Disk Level Now (Read-Only)", true, None::<&str>)?;
+            let quit_item = MenuItem::with_id(app, "quit", "Quit DevClean", true, None::<&str>)?;
             let menu = Menu::with_items(app, &[&show_item, &check_item, &quit_item])?;
 
             let mut tray_builder = TrayIconBuilder::with_id("devclean-tray")
                 .menu(&menu)
-                .tooltip("DevClean · 开发者磁盘治理哨兵")
+                .tooltip("DevClean · Safe Disk Governance Sentinel")
                 .show_menu_on_left_click(false)
                 .on_menu_event(|app, event| match event.id().as_ref() {
                     "show" => show_main_window(app),
@@ -147,6 +147,8 @@ fn main() {
             commands::migrate_custom_dir,
             commands::license_status,
             commands::activate_license,
+            commands::deactivate_license,
+            commands::reveal_model_location,
         ])
         .run(tauri::generate_context!())
         .expect("error while running DevClean");

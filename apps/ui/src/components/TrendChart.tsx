@@ -1,22 +1,34 @@
 import React from 'react';
 import type { HistoryTrend } from '../types';
-import { human, TREND_CAT_LABEL } from '../lib/format';
+import { human } from '../lib/format';
+import { useI18n, type MessageKey } from '../lib/i18n';
 
 interface TrendChartProps {
   trend: HistoryTrend | null;
 }
 
+const TREND_CAT_KEY: Record<string, MessageKey> = {
+  ai: 'trendCat.ai',
+  packages: 'trendCat.packages',
+  artifacts: 'trendCat.artifacts',
+  editor: 'trendCat.editor',
+  other: 'trendCat.other',
+};
+
 export const TrendChart: React.FC<TrendChartProps> = ({ trend }) => {
+  const { t } = useI18n();
   const snaps = trend?.snapshots ?? [];
 
   if (!trend) {
     return (
       <div className="panel">
         <div className="panel-head">
-          <span className="panel-title">近 30 天占用趋势 (纯本地汇总 · 零路径留存)</span>
-          <span className="panel-meta">正在读取本地趋势快照…</span>
+          <span className="panel-title">{t('trend.title')}</span>
+          <span className="panel-meta">{t('trend.reading')}</span>
         </div>
-        <div className="empty-box" style={{ padding: 16 }}>正在加载趋势数据…</div>
+        <div className="empty-box" style={{ padding: 16 }}>
+          {t('trend.loading')}
+        </div>
       </div>
     );
   }
@@ -25,11 +37,11 @@ export const TrendChart: React.FC<TrendChartProps> = ({ trend }) => {
     return (
       <div className="panel">
         <div className="panel-head">
-          <span className="panel-title">近 30 天占用趋势 (纯本地汇总 · 零路径留存)</span>
-          <span className="panel-meta">已记录 {snaps.length} 次快照</span>
+          <span className="panel-title">{t('trend.title')}</span>
+          <span className="panel-meta">{t('trend.recordedMeta', { count: snaps.length })}</span>
         </div>
         <div className="empty-box" style={{ padding: 16 }}>
-          已记录 {snaps.length} 次本地扫描快照（满 2 次即可绘制 30 天占用变化曲线与增长归因）。
+          {t('trend.needMore', { count: snaps.length })}
         </div>
       </div>
     );
@@ -53,20 +65,22 @@ export const TrendChart: React.FC<TrendChartProps> = ({ trend }) => {
   const sign = delta >= 0 ? '+' : '-';
   const deltaClass = delta > 0 ? 'amber' : 'emerald';
   const topCat = trend.fastest_growing_category
-    ? TREND_CAT_LABEL[trend.fastest_growing_category] ?? trend.fastest_growing_category
-    : '无明显增长';
+    ? TREND_CAT_KEY[trend.fastest_growing_category]
+      ? t(TREND_CAT_KEY[trend.fastest_growing_category])
+      : trend.fastest_growing_category
+    : t('trend.noGrowth');
   const topDelta = Number(trend.fastest_growing_delta) || 0;
 
   return (
     <div className="panel">
       <div className="panel-head">
-        <span className="panel-title">近 30 天占用趋势 (纯本地汇总 · 零路径留存)</span>
+        <span className="panel-title">{t('trend.title')}</span>
         <span className="panel-meta">
-          {snaps.length} 次历史快照 · 最近 {human(vals[vals.length - 1])}
+          {t('trend.summaryMeta', { count: snaps.length, latest: human(vals[vals.length - 1]) })}
         </span>
       </div>
       <div className="trend-wrap">
-        <svg className="trend-svg" viewBox={`0 0 ${w} ${h}`} preserveAspectRatio="none" aria-label="近30天占用趋势">
+        <svg className="trend-svg" viewBox={`0 0 ${w} ${h}`} preserveAspectRatio="none" aria-label={t('trend.aria')}>
           <defs>
             <linearGradient id="trendGrad" x1="0" y1="0" x2="0" y2="1">
               <stop offset="0%" stopColor="#10B981" stopOpacity="0.28" />
@@ -84,12 +98,14 @@ export const TrendChart: React.FC<TrendChartProps> = ({ trend }) => {
           />
         </svg>
         <div className="trend-stats">
-          <span className="panel-meta">周期净变化</span>
+          <span className="panel-meta">{t('trend.netChange')}</span>
           <span className={`tag ${deltaClass}`} style={{ width: 'fit-content' }}>
             {sign}
             {human(Math.abs(delta))}
           </span>
-          <span className="panel-meta" style={{ marginTop: 4 }}>增长最快类别</span>
+          <span className="panel-meta" style={{ marginTop: 4 }}>
+            {t('trend.fastestCategory')}
+          </span>
           <span className="mono" style={{ fontSize: 12, color: 'var(--ink)' }}>
             {topCat}
             {topDelta > 0 ? ` (+${human(topDelta)})` : ''}

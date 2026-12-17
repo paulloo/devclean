@@ -9,6 +9,8 @@ FROM_EMAIL = "DevClean <license@dabang.dev>"
 PRO_VALID_DAYS = "365"
 PRO_MAX_DEVICES = "3"
 TEAM_MAX_DEVICES = "10"
+# Comma-separated Creem product IDs allowed to trigger DevClean license issuance.
+CREEM_ALLOWED_PRODUCT_IDS = "prod_4zOs57csNoe5ZKSpyUZq8R"
 
 # Set sensitive secrets via `wrangler secret put <NAME>`:
 #   ED25519_SECRET_KEY      (32-byte hex from `devclean license keygen`)

@@ -71,6 +71,19 @@ pub fn scan_default_model_duplicates() -> DuplicateModelsReport {
     scan_roots_for_duplicates(&roots, DEFAULT_MIN_MODEL_BYTES)
 }
 
+/// Check whether `target` lies inside one of the known local AI model roots.
+pub fn is_known_model_path(target: &Path) -> bool {
+    let Ok(canon_target) = fs::canonicalize(target) else {
+        return false;
+    };
+    MODEL_ROOTS.iter().any(|spec| {
+        platform::expand_pattern(spec.pattern)
+            .and_then(|root| fs::canonicalize(root).ok())
+            .map(|canon_root| canon_target.starts_with(&canon_root))
+            .unwrap_or(false)
+    })
+}
+
 /// Core 2-stage duplicate detector over arbitrary `(provider, root)` pairs.
 pub fn scan_roots_for_duplicates(
     roots: &[(String, PathBuf)],

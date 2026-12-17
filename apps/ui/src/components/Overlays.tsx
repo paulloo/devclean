@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import type { AppStatus, MigrationOverview, RulePackage, ScanReport } from '../types';
 import { human } from '../lib/format';
 import { ipcCall } from '../lib/tauri';
+import { useI18n, type Locale } from '../lib/i18n';
 
 export interface ConfirmState {
   title: string;
@@ -16,6 +17,7 @@ export const ConfirmModal: React.FC<{
   modal: ConfirmState | null;
   onClose: () => void;
 }> = ({ modal, onClose }) => {
+  const { t } = useI18n();
   const [typed, setTyped] = useState('');
   useEffect(() => {
     setTyped('');
@@ -40,7 +42,7 @@ export const ConfirmModal: React.FC<{
           <input
             className="input"
             type="text"
-            placeholder="请输入 PURGE 确认永久释放空间"
+            placeholder={t('confirm.purgePlaceholder')}
             value={typed}
             onChange={(e) => setTyped(e.target.value)}
             style={{ width: '100%' }}
@@ -49,7 +51,7 @@ export const ConfirmModal: React.FC<{
         )}
         <div className="modal-actions">
           <button className="btn ghost" type="button" onClick={onClose}>
-            取消
+            {t('common.cancel')}
           </button>
           <button
             className={`btn ${modal.danger ? 'danger' : 'primary'}`}
@@ -57,7 +59,7 @@ export const ConfirmModal: React.FC<{
             disabled={blocked}
             onClick={() => modal.onConfirm()}
           >
-            {modal.confirmText ?? '确认执行'}
+            {modal.confirmText ?? t('confirm.defaultBtn')}
           </button>
         </div>
       </div>
@@ -71,6 +73,7 @@ export const SettingsDrawer: React.FC<{
   onToast: (msg: string, isError?: boolean) => void;
   onLicenseUpdated?: (lic: AppStatus['license']) => void;
 }> = ({ open, onClose, onToast, onLicenseUpdated }) => {
+  const { locale, setLocale, t, localizeLicenseNote } = useI18n();
   const [status, setStatus] = useState<AppStatus | null>(null);
   const [pkg, setPkg] = useState<RulePackage | null>(null);
   const [includeArtifacts, setIncludeArtifacts] = useState(true);
@@ -108,7 +111,7 @@ export const SettingsDrawer: React.FC<{
       sentinelEnabled: nextSentinel,
       thresholdGb: nextGb,
     });
-    onToast('托盘与低空间哨兵配置已保存');
+    onToast(t('settings.sentinelSaved'));
   };
 
   if (!open) return null;
@@ -122,7 +125,7 @@ export const SettingsDrawer: React.FC<{
       className="drawer-backdrop"
       role="dialog"
       aria-modal="true"
-      aria-label="规则与设置"
+      aria-label={t('settings.title')}
       onClick={(e) => {
         if (e.target === e.currentTarget) onClose();
       }}
@@ -130,13 +133,13 @@ export const SettingsDrawer: React.FC<{
       <div className="drawer">
         <div className="drawer-head">
           <div>
-            <div className="panel-title">规则与设置</div>
+            <div className="panel-title">{t('settings.title')}</div>
             <div className="panel-meta">
-              规则库 v{status?.ruleset_version ?? '1.3.0'} · Ed25519 验签 · L3 硬保护
+              {t('settings.meta', { version: status?.ruleset_version ?? '1.3.0' })}
             </div>
           </div>
           <button className="btn sm ghost" type="button" onClick={onClose}>
-            关闭
+            {t('common.close')}
           </button>
         </div>
 
@@ -144,10 +147,30 @@ export const SettingsDrawer: React.FC<{
           <div className="toggle-row">
             <div>
               <div style={{ fontSize: 13, fontWeight: 500, color: 'var(--ink)' }}>
-                扫描项目内可重建产物
+                {t('settings.language')}
               </div>
               <div style={{ fontSize: 11.5, color: 'var(--ash)' }}>
-                包含 node_modules / target / .venv（L2 需人工勾选）
+                {t('settings.languageDesc')}
+              </div>
+            </div>
+            <select
+              className="select"
+              aria-label={t('settings.language')}
+              value={locale}
+              onChange={(e) => setLocale(e.target.value as Locale)}
+            >
+              <option value="en">English</option>
+              <option value="zh">简体中文</option>
+            </select>
+          </div>
+
+          <div className="toggle-row">
+            <div>
+              <div style={{ fontSize: 13, fontWeight: 500, color: 'var(--ink)' }}>
+                {t('settings.includeArtifacts')}
+              </div>
+              <div style={{ fontSize: 11.5, color: 'var(--ash)' }}>
+                {t('settings.includeArtifactsDesc')}
               </div>
             </div>
             <input
@@ -158,7 +181,7 @@ export const SettingsDrawer: React.FC<{
                 const next = e.target.checked;
                 setIncludeArtifacts(next);
                 await ipcCall('set_include_artifacts', { enabled: next });
-                onToast(next ? '已开启项目内可重建产物扫描' : '已关闭项目内产物扫描');
+                onToast(next ? t('settings.includeArtifactsOn') : t('settings.includeArtifactsOff'));
               }}
             />
           </div>
@@ -166,10 +189,10 @@ export const SettingsDrawer: React.FC<{
           <div className="toggle-row">
             <div>
               <div style={{ fontSize: 13, fontWeight: 500, color: 'var(--ink)' }}>
-                关闭窗口时驻留系统托盘
+                {t('settings.tray')}
               </div>
               <div style={{ fontSize: 11.5, color: 'var(--ash)' }}>
-                点击窗口关闭按钮时隐藏至托盘，可从托盘右键完全退出
+                {t('settings.trayDesc')}
               </div>
             </div>
             <input
@@ -183,10 +206,10 @@ export const SettingsDrawer: React.FC<{
           <div className="toggle-row">
             <div>
               <div style={{ fontSize: 13, fontWeight: 500, color: 'var(--ink)' }}>
-                低空间只读哨兵预警
+                {t('settings.sentinel')}
               </div>
               <div style={{ fontSize: 11.5, color: 'var(--ash)' }}>
-                定时只读检测系统盘余量，绝不静默删文件
+                {t('settings.sentinelDesc')}
               </div>
             </div>
             <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
@@ -211,17 +234,17 @@ export const SettingsDrawer: React.FC<{
 
           <div className="field-group">
             <div className="field-label">
-              <span>工程扫描根目录（每行一个路径）</span>
+              <span>{t('settings.rootsLabel')}</span>
               <button
                 className="btn sm ghost"
                 type="button"
                 onClick={async () => {
                   const roots = rootsText.split(/\r?\n/).map((s) => s.trim()).filter(Boolean);
                   await ipcCall('set_project_roots', { roots });
-                  onToast(`已持久化保存 ${roots.length} 个工程扫描根目录`);
+                  onToast(t('settings.rootsSaved', { count: roots.length }));
                 }}
               >
-                保存目录
+                {t('settings.saveRoots')}
               </button>
             </div>
             <textarea
@@ -234,37 +257,84 @@ export const SettingsDrawer: React.FC<{
 
           <div className="field-group">
             <div className="field-label">
-              <span>排除路径白名单（每行一个，永不扫描）</span>
+              <span>{t('settings.excludedLabel')}</span>
               <button
                 className="btn sm ghost"
                 type="button"
                 onClick={async () => {
                   const paths = excludedText.split(/\r?\n/).map((s) => s.trim()).filter(Boolean);
                   await ipcCall('set_excluded', { paths });
-                  onToast(`已持久化保存 ${paths.length} 条排除白名单`);
+                  onToast(t('settings.excludedSaved', { count: paths.length }));
                 }}
               >
-                保存白名单
+                {t('settings.saveExcluded')}
               </button>
             </div>
             <textarea
               className="textarea"
               value={excludedText}
               onChange={(e) => setExcludedText(e.target.value)}
-              placeholder="留空表示无额外排除路径"
+              placeholder={t('settings.excludedPlaceholder')}
             />
           </div>
 
           <div className="field-group">
             <div className="field-label">
-              <span>Pro / Team 离线授权（Ed25519 · 零联网验证）</span>
+              <span>{t('settings.licenseTitle')}</span>
               <span className={`tag ${status?.license?.active ? 'emerald' : ''}`}>
                 {(status?.license?.tier ?? 'community').toUpperCase()}
               </span>
             </div>
             <div className="panel-meta">
-              {status?.license?.note ?? '开源社区版 · 核心安全引擎永久免费'}
+              {localizeLicenseNote(status?.license)}
             </div>
+            {status?.license?.active && (
+              <div
+                style={{
+                  display: 'grid',
+                  gridTemplateColumns: '1fr 1fr',
+                  gap: '8px 12px',
+                  padding: '10px 12px',
+                  borderRadius: 8,
+                  background: 'var(--obsidian)',
+                  border: '1px solid rgba(16, 185, 129, 0.28)',
+                  fontSize: 11.5,
+                }}
+              >
+                <div>
+                  <div style={{ color: 'var(--ash)', fontSize: 10.5 }}>{t('settings.licenseHolder')}</div>
+                  <div className="mono" style={{ color: 'var(--ink)', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                    {status.license.holder ?? '—'}
+                  </div>
+                </div>
+                <div>
+                  <div style={{ color: 'var(--ash)', fontSize: 10.5 }}>{t('settings.licenseDevices')}</div>
+                  <div className="mono" style={{ color: 'var(--emerald-bright)' }}>
+                    {t('settings.licenseDevicesVal', { count: status.license.max_devices })}
+                  </div>
+                </div>
+                <div style={{ gridColumn: '1 / -1', display: 'flex', alignItems: 'center', justifyContent: 'space-between', paddingTop: 4, borderTop: '1px solid var(--hairline)' }}>
+                  <span style={{ color: 'var(--ash)' }}>
+                    {t('settings.licenseUpdatesUntil')}:{' '}
+                    <span className="mono" style={{ color: 'var(--ink)' }}>
+                      {status.license.expires_at ? status.license.expires_at.slice(0, 10) : t('settings.licenseLifetime')}
+                    </span>
+                  </span>
+                  <button
+                    className="btn sm ghost"
+                    type="button"
+                    onClick={async () => {
+                      const next = await ipcCall<AppStatus['license']>('deactivate_license');
+                      setStatus((prev) => (prev ? { ...prev, license: next } : prev));
+                      onLicenseUpdated?.(next);
+                      onToast(t('settings.deactivatedToast'));
+                    }}
+                  >
+                    {t('settings.deactivate')}
+                  </button>
+                </div>
+              </div>
+            )}
             <div style={{ display: 'flex', gap: 8 }}>
               <input
                 className="input"
@@ -272,7 +342,7 @@ export const SettingsDrawer: React.FC<{
                 style={{ flex: 1 }}
                 value={licenseKey}
                 onChange={(e) => setLicenseKey(e.target.value)}
-                placeholder="输入 DEVCLEAN-... 离线授权码"
+                placeholder={t('settings.licensePlaceholder')}
               />
               <button
                 className="btn sm primary"
@@ -286,34 +356,34 @@ export const SettingsDrawer: React.FC<{
                     setStatus((prev) => (prev ? { ...prev, license: next } : prev));
                     onLicenseUpdated?.(next);
                     setLicenseKey('');
-                    onToast(next?.note ?? '授权已激活');
+                    onToast(next?.note ?? t('settings.activatedToast'));
                   } catch (err) {
-                    const msg = (err as { message?: string })?.message ?? '授权码校验失败';
+                    const msg = (err as { message?: string })?.message ?? t('settings.activateFailed');
                     onToast(msg, true);
                   }
                 }}
               >
-                激活
+                {t('settings.activate')}
               </button>
             </div>
           </div>
 
           <div className="field-group">
             <div className="field-label">
-              <span>内置规则库与 L3 硬保护清单</span>
+              <span>{t('settings.rulesTitle')}</span>
               <button
                 className="btn sm ghost"
                 type="button"
                 onClick={async () => {
                   const res = await ipcCall<{ message?: string }>('update_check');
-                  onToast(res.message ?? '规则库已是最新签名版本');
+                  onToast(res.message ?? t('settings.upToDateToast'));
                 }}
               >
-                检查签名更新
+                {t('settings.checkUpdate')}
               </button>
             </div>
             <div className="panel-meta">
-              共 {rules.length} 条规则 · L1 安全 {l1} / L2 复核 {l2} / L3 硬保护 {l3}
+              {t('settings.rulesSummary', { total: rules.length, l1, l2, l3 })}
             </div>
             <div className="rule-mini-list">
               {rules.map((r) => (
@@ -332,7 +402,7 @@ export const SettingsDrawer: React.FC<{
                   <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, flexShrink: 0 }}>
                     <span style={{ color: 'var(--ash)' }}>{r.tool}</span>
                     {r.protected || r.level === 'L3' ? (
-                      <span className="tag crimson">L3 禁删</span>
+                      <span className="tag crimson">{t('settings.l3ProtectedTag')}</span>
                     ) : r.level === 'L2' ? (
                       <span className="tag amber">L2</span>
                     ) : (
@@ -357,6 +427,7 @@ export const ShareCardModal: React.FC<{
   appVersion: string;
   onToast: (msg: string) => void;
 }> = ({ open, onClose, migration, report, appVersion, onToast }) => {
+  const { locale, t, localizeAsset } = useI18n();
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
 
   useEffect(() => {
@@ -390,7 +461,7 @@ export const ShareCardModal: React.FC<{
     ctx.fillRect(80, 82, 10, 34);
     ctx.fillStyle = '#F4F6F8';
     ctx.font = '600 30px "Space Grotesk", "Microsoft YaHei UI", sans-serif';
-    ctx.fillText('DevClean · AI 开发者磁盘体检战报', 106, 110);
+    ctx.fillText(t('share.canvasTitle'), 106, 110);
     ctx.fillStyle = '#8B95A5';
     ctx.font = '500 18px "JetBrains Mono", Consolas, monospace';
     ctx.fillText('DESENSITIZED TELEMETRY · ZERO PATHS · SHA-256 VERIFIED', 80, 146);
@@ -403,7 +474,7 @@ export const ShareCardModal: React.FC<{
 
     ctx.fillStyle = '#8B95A5';
     ctx.font = '500 18px "Plus Jakarta Sans", "Microsoft YaHei UI", sans-serif';
-    ctx.fillText('可立即从系统盘解放空间', 80, 206);
+    ctx.fillText(t('share.canvasReclaimable'), 80, 206);
 
     ctx.fillStyle = '#10B981';
     ctx.font = '700 84px "JetBrains Mono", Consolas, monospace';
@@ -411,7 +482,7 @@ export const ShareCardModal: React.FC<{
 
     ctx.fillStyle = '#F4F6F8';
     ctx.font = '500 20px "JetBrains Mono", Consolas, monospace';
-    ctx.fillText(`无损搬家 ${human(migBytes)}   |   安全清理 ${human(cleanBytes)}`, 80, 342);
+    ctx.fillText(t('share.canvasSplit', { mig: human(migBytes), clean: human(cleanBytes) }), 80, 342);
 
     if (sys) {
       ctx.fillStyle = sys.used_percent >= 88 ? '#F87171' : '#F59E0B';
@@ -433,13 +504,14 @@ export const ShareCardModal: React.FC<{
 
     ctx.fillStyle = '#8B95A5';
     ctx.font = '600 16px "Plus Jakarta Sans", "Microsoft YaHei UI", sans-serif';
-    ctx.fillText('TOP 重资产占用（不含任何路径与用户名）', 678, 216);
+    ctx.fillText(t('share.canvasTopAssets'), 678, 216);
 
     (migration?.assets ?? []).slice(0, 5).forEach((a, idx) => {
       const y = 266 + idx * 48;
+      const locName = localizeAsset(a.id, a.name).name;
       ctx.fillStyle = '#F4F6F8';
       ctx.font = '500 18px "Plus Jakarta Sans", "Microsoft YaHei UI", sans-serif';
-      ctx.fillText(a.name.slice(0, 16), 678, y);
+      ctx.fillText(locName.slice(0, 22), 678, y);
       ctx.fillStyle = '#34D399';
       ctx.font = '600 18px "JetBrains Mono", Consolas, monospace';
       ctx.textAlign = 'right';
@@ -450,7 +522,7 @@ export const ShareCardModal: React.FC<{
     ctx.fillStyle = '#555F70';
     ctx.font = '500 16px "JetBrains Mono", Consolas, monospace';
     ctx.fillText(`DevClean v${appVersion}  ·  Lossless Migration  ·  Local-First`, 80, 552);
-  }, [open, migration, report, appVersion]);
+  }, [open, migration, report, appVersion, locale, t, localizeAsset]);
 
   if (!open) return null;
 
@@ -460,17 +532,28 @@ export const ShareCardModal: React.FC<{
     const cleanBytes = report?.totals?.expected_release ?? 0;
     const assets = (migration?.assets ?? []).slice(0, 4);
     const lines = [
-      '【DevClean · AI 开发者磁盘体检战报（已脱敏）】',
+      t('share.textHeader'),
       sys
-        ? `系统盘状态：${sys.letter} 已用 ${sys.used_percent.toFixed(1)}%（剩余 ${human(sys.free_bytes)} / ${human(sys.total_bytes)}）`
+        ? t('share.textSys', {
+            letter: sys.letter,
+            pct: sys.used_percent.toFixed(1),
+            free: human(sys.free_bytes),
+            total: human(sys.total_bytes),
+          })
         : '',
-      `可立即解放：${human(migBytes + cleanBytes)}（无损搬家 ${human(migBytes)} + 安全清理 ${human(cleanBytes)}）`,
+      t('share.textLiberate', {
+        total: human(migBytes + cleanBytes),
+        mig: human(migBytes),
+        clean: human(cleanBytes),
+      }),
       assets.length
-        ? 'Top 重资产大户：' + assets.map((a) => `${a.name} ${human(a.size_bytes)}`).join(' / ')
+        ? t('share.textTop', {
+            list: assets.map((a) => `${localizeAsset(a.id, a.name).name} ${human(a.size_bytes)}`).join(' / '),
+          })
         : '',
-      '安全保障：无损联接 · SHA-256 清单可回滚 · 零路径上传',
+      t('share.textFooter'),
     ].filter(Boolean);
-    navigator.clipboard?.writeText(lines.join('\n')).then(() => onToast('脱敏文本战报已复制'));
+    navigator.clipboard?.writeText(lines.join('\n')).then(() => onToast(t('share.copiedToast')));
   };
 
   return (
@@ -478,15 +561,15 @@ export const ShareCardModal: React.FC<{
       className="modal-backdrop"
       role="dialog"
       aria-modal="true"
-      aria-label="脱敏体检战报卡"
+      aria-label={t('share.aria')}
       onClick={(e) => {
         if (e.target === e.currentTarget) onClose();
       }}
     >
       <div className="modal" style={{ maxWidth: 680 }}>
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-          <h2>AI 开发者磁盘体检战报卡（已脱敏）</h2>
-          <span className="tag emerald">零用户名 · 零路径泄露</span>
+          <h2>{t('share.title')}</h2>
+          <span className="tag emerald">{t('share.privacyTag')}</span>
         </div>
         <canvas
           ref={canvasRef}
@@ -502,10 +585,10 @@ export const ShareCardModal: React.FC<{
         />
         <div className="modal-actions">
           <button className="btn ghost" type="button" onClick={onClose}>
-            关闭
+            {t('common.close')}
           </button>
           <button className="btn ghost" type="button" onClick={copyText}>
-            复制文本战报
+            {t('share.copyTextBtn')}
           </button>
           <button
             className="btn primary"
@@ -516,10 +599,10 @@ export const ShareCardModal: React.FC<{
               link.download = `devclean-report-${new Date().toISOString().slice(0, 10)}.png`;
               link.href = canvasRef.current.toDataURL('image/png');
               link.click();
-              onToast('脱敏战报图已保存');
+              onToast(t('share.savedToast'));
             }}
           >
-            保存 PNG 战报图
+            {t('share.savePngBtn')}
           </button>
         </div>
       </div>
@@ -538,6 +621,7 @@ export const CommandPalette: React.FC<{
   items: CmdKItem[];
   onClose: () => void;
 }> = ({ open, items, onClose }) => {
+  const { t } = useI18n();
   const [q, setQ] = useState('');
   const [idx, setIdx] = useState(0);
 
@@ -559,7 +643,7 @@ export const CommandPalette: React.FC<{
       className="cmdk-backdrop"
       role="dialog"
       aria-modal="true"
-      aria-label="指令面板"
+      aria-label={t('cmdk.aria')}
       onClick={(e) => {
         if (e.target === e.currentTarget) onClose();
       }}
@@ -589,13 +673,15 @@ export const CommandPalette: React.FC<{
                 filtered[idx].run();
               }
             }}
-            placeholder="输入命令、视图或资产名称（如 huggingface / 扫描 / 战报卡）…"
+            placeholder={t('cmdk.placeholder')}
           />
           <span className="kbd">ESC</span>
         </div>
         <div className="cmdk-list">
           {filtered.length === 0 ? (
-            <div className="empty-box" style={{ margin: 8, padding: 18 }}>无匹配指令</div>
+            <div className="empty-box" style={{ margin: 8, padding: 18 }}>
+              {t('cmdk.empty')}
+            </div>
           ) : (
             filtered.map((it, i) => (
               <button
@@ -626,6 +712,7 @@ export const ProUpgradeModal: React.FC<{
   onActivated: (lic: AppStatus['license']) => void;
   onToast: (msg: string, isError?: boolean) => void;
 }> = ({ open, featureName, onClose, onActivated, onToast }) => {
+  const { t } = useI18n();
   const [keyInput, setKeyInput] = useState('');
   const [busy, setBusy] = useState(false);
 
@@ -642,10 +729,10 @@ export const ProUpgradeModal: React.FC<{
     try {
       const next = await ipcCall<AppStatus['license']>('activate_license', { key: trimmed });
       onActivated(next);
-      onToast(next?.note ?? 'Pro 专业版已激活');
+      onToast(next?.note ?? t('proModal.activatedToast'));
       onClose();
     } catch (err) {
-      const msg = (err as { message?: string })?.message ?? '授权码 Ed25519 校验失败';
+      const msg = (err as { message?: string })?.message ?? t('proModal.verifyFailed');
       onToast(msg, true);
     } finally {
       setBusy(false);
@@ -657,25 +744,27 @@ export const ProUpgradeModal: React.FC<{
       className="modal-backdrop"
       role="dialog"
       aria-modal="true"
-      aria-label="升级 DevClean Pro"
+      aria-label={t('proModal.aria')}
       onClick={(e) => {
         if (e.target === e.currentTarget) onClose();
       }}
     >
       <div className="modal" style={{ maxWidth: 520 }}>
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-          <h2>解锁 DevClean Pro · {featureName}</h2>
-          <span className="tag emerald">¥99 / $29 买断</span>
+          <h2>{t('proModal.title', { feature: featureName })}</h2>
+          <span className="tag emerald">{t('proModal.priceTag')}</span>
         </div>
         <div className="modal-body">
           <div>
-            核心清理、同卷隔离区回滚与 17 类预置重资产无损搬家永久开源免费。升级 <strong style={{ color: 'var(--ink)' }}>Pro</strong> 解锁深度治理能力：
+            {t('proModal.intro1')}
+            <strong style={{ color: 'var(--ink)' }}>Pro</strong>
+            {t('proModal.intro2')}
           </div>
           <div style={{ display: 'flex', flexDirection: 'column', gap: 6, padding: '8px 12px', background: 'var(--obsidian)', borderRadius: 8, border: '1px solid var(--hairline)' }}>
-            <div>· 自定义任意目录无损搬家（ComfyUI / 微信 / 游戏与模型目录）</div>
-            <div>· 重复大模型权重完整路径定位与跨平台去重</div>
-            <div>· Windows + macOS 最多 3 台设备 · 买断含 1 年更新，旧版永久可用</div>
-            <div>· 100% 离线 Ed25519 签名验证，零账号绑定、零联网上报</div>
+            <div>{t('proModal.b1')}</div>
+            <div>{t('proModal.b2')}</div>
+            <div>{t('proModal.b3')}</div>
+            <div>{t('proModal.b4')}</div>
           </div>
           <div style={{ display: 'flex', gap: 8, marginTop: 4 }}>
             <input
@@ -684,7 +773,7 @@ export const ProUpgradeModal: React.FC<{
               style={{ flex: 1 }}
               value={keyInput}
               onChange={(e) => setKeyInput(e.target.value)}
-              placeholder="已有授权码？粘贴 DEVCLEAN-... 立即离线激活"
+              placeholder={t('proModal.placeholder')}
               autoFocus
             />
             <button
@@ -693,24 +782,24 @@ export const ProUpgradeModal: React.FC<{
               disabled={!keyInput.trim() || busy}
               onClick={activate}
             >
-              {busy ? '验签中…' : '离线激活'}
+              {busy ? t('proModal.verifying') : t('proModal.activateBtn')}
             </button>
           </div>
         </div>
         <div className="modal-actions">
           <button className="btn ghost" type="button" onClick={onClose}>
-            稍后再说
+            {t('proModal.later')}
           </button>
           <button
             className="btn"
             type="button"
             onClick={() => {
               navigator.clipboard?.writeText('https://github.com/paulloo/devclean#pro').then(() =>
-                onToast('已复制 Pro 授权获取页链接，可在浏览器打开'),
+                onToast(t('proModal.linkCopied')),
               );
             }}
           >
-            复制获取授权链接
+            {t('proModal.copyLink')}
           </button>
         </div>
       </div>

@@ -1,6 +1,7 @@
 import React from 'react';
 import type { DriveInfo } from '../types';
 import { human } from '../lib/format';
+import { useI18n } from '../lib/i18n';
 
 interface OrbitalHudProps {
   drives: DriveInfo[];
@@ -17,6 +18,7 @@ export const OrbitalHud: React.FC<OrbitalHudProps> = ({
   scanning,
   loaded,
 }) => {
+  const { t } = useI18n();
   const sysDrive = drives.find((d) => d.is_system) ?? drives[0] ?? null;
   const pct = sysDrive ? Math.max(0, Math.min(100, sysDrive.used_percent || 0)) : 0;
   const outerCirc = 439.8; // 2 * pi * 70
@@ -26,15 +28,16 @@ export const OrbitalHud: React.FC<OrbitalHudProps> = ({
       ? Math.min(pct, (migratableBytes / sysDrive.total_bytes) * 100)
       : 0;
   const arcClass = `orbital-arc-used ${pct >= 88 ? 'crit' : pct >= 75 ? '' : 'ok'}`;
-  const statusLabel = pct >= 88 ? '爆红警戒' : pct >= 75 ? '偏满预警' : '状态健康';
+  const statusLabel =
+    pct >= 88 ? t('hud.statusCrit') : pct >= 75 ? t('hud.statusWarn') : t('hud.statusOk');
   const statusTone = pct >= 88 ? 'crimson' : pct >= 75 ? 'amber' : 'emerald';
 
   return (
     <div className="panel">
       <div className="panel-head">
-        <span className="panel-title">多盘实时遥测 · ORBITAL HUD</span>
+        <span className="panel-title">{t('hud.title')}</span>
         <span className="panel-meta">
-          {loaded ? `${drives.length} 个本地固定卷 · 实时容量` : '正在读取本地物理卷…'}
+          {loaded ? t('hud.loadedMeta', { count: drives.length }) : t('hud.loadingMeta')}
         </span>
       </div>
 
@@ -42,7 +45,7 @@ export const OrbitalHud: React.FC<OrbitalHudProps> = ({
         <div className="orbital-col">
           <div className={`orbital-wrap${scanning ? ' scanning' : ''}`}>
             <div className="orbital-radar" />
-            <svg className="orbital-svg" viewBox="0 0 168 168" aria-label="系统盘实时水位环">
+            <svg className="orbital-svg" viewBox="0 0 168 168" aria-label={t('hud.ringAria')}>
               <circle className="orbital-track" cx="84" cy="84" r="70" strokeWidth="9" />
               <circle
                 className={arcClass}
@@ -58,7 +61,7 @@ export const OrbitalHud: React.FC<OrbitalHudProps> = ({
               <div className="orbital-pct">{sysDrive ? `${pct.toFixed(1)}%` : '—%'}</div>
               <div className="orbital-sub">
                 <span className="mono">{sysDrive ? sysDrive.letter : 'SYS'}</span>
-                <span> 剩余 </span>
+                <span> {t('hud.free')} </span>
                 <span className="mono">{sysDrive ? human(sysDrive.free_bytes) : '—'}</span>
               </div>
               {sysDrive && (
@@ -72,11 +75,11 @@ export const OrbitalHud: React.FC<OrbitalHudProps> = ({
           <div className="orbital-legend">
             <span>
               <i className={`dot-mini ${statusTone}`} />
-              已用 <b className="mono">{pct.toFixed(1)}%</b>
+              {t('hud.used')} <b className="mono">{pct.toFixed(1)}%</b>
             </span>
             <span>
               <i className="dot-mini emerald" />
-              可搬家 <b className="mono">{migPct.toFixed(1)}%</b>
+              {t('hud.migratable')} <b className="mono">{migPct.toFixed(1)}%</b>
             </span>
           </div>
         </div>
@@ -88,7 +91,7 @@ export const OrbitalHud: React.FC<OrbitalHudProps> = ({
               <div className="skeleton-row" />
             </>
           ) : drives.length === 0 ? (
-            <div className="empty-box">未探测到本地固定磁盘。</div>
+            <div className="empty-box">{t('hud.noDrives')}</div>
           ) : (
             drives.map((d) => {
               const isCrit = d.used_percent >= 88;
@@ -113,9 +116,9 @@ export const OrbitalHud: React.FC<OrbitalHudProps> = ({
                       {d.is_system ? (
                         <span className="tag">SYS</span>
                       ) : d.letter === targetDrive ? (
-                        <span className="tag emerald">推荐目标盘</span>
+                        <span className="tag emerald">{t('hud.recommendedTarget')}</span>
                       ) : (
-                        <span className="tag">数据卷</span>
+                        <span className="tag">{t('hud.dataVolume')}</span>
                       )}
                     </div>
                     <div className="drive-stats">
@@ -123,7 +126,10 @@ export const OrbitalHud: React.FC<OrbitalHudProps> = ({
                       <span>/</span>
                       <span>{human(d.total_bytes)}</span>
                       <span className={freeClass}>
-                        可用 {human(d.free_bytes)} ({d.used_percent.toFixed(1)}%)
+                        {t('hud.available', {
+                          free: human(d.free_bytes),
+                          pct: d.used_percent.toFixed(1),
+                        })}
                       </span>
                     </div>
                   </div>
@@ -136,7 +142,7 @@ export const OrbitalHud: React.FC<OrbitalHudProps> = ({
                       <div
                         className="drive-bar-reclaim"
                         style={{ width: `${reclaimPct.toFixed(1)}%` }}
-                        title={`可无损迁出重资产: ${human(migratableBytes)}`}
+                        title={t('hud.reclaimTooltip', { size: human(migratableBytes) })}
                       />
                     )}
                   </div>

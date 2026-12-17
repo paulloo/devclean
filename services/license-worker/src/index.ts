@@ -18,6 +18,7 @@ export interface Env {
   PRO_MAX_DEVICES?: string;
   TEAM_MAX_DEVICES?: string;
   CREEM_WEBHOOK_SECRET?: string;
+  CREEM_ALLOWED_PRODUCT_IDS?: string;
   GUMROAD_SELLER_ID?: string;
   AFDIAN_WEBHOOK_TOKEN?: string;
 }
@@ -128,29 +129,226 @@ function buildPayload(env: Env, email: string, tier: 'pro' | 'team'): LicensePay
   };
 }
 
+function escapeHtml(raw: string): string {
+  return raw
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+export function renderLicenseEmail(params: {
+  licenseKey: string;
+  orderId: string;
+  tier: 'pro' | 'team';
+  maxDevices: number;
+  expiresAt: string | null;
+}): { subject: string; text: string; html: string } {
+  const { licenseKey, orderId, tier, maxDevices, expiresAt } = params;
+  const tierLabel = tier === 'team' ? 'Team' : 'Pro';
+  const updatesUntil = expiresAt ? expiresAt.slice(0, 10) : 'Lifetime';
+  const cliCmd = `devclean license activate "${licenseKey}"`;
+
+  const subject = `Your DevClean ${tierLabel} Offline License Key`;
+
+  const text = [
+    `DevClean ${tierLabel} — Offline Ed25519 License Key`,
+    '==================================================',
+    '',
+    `Thank you for supporting DevClean (${tierLabel})!`,
+    '',
+    `Plan:           DevClean ${tierLabel}`,
+    `Order ID:       ${orderId}`,
+    `Devices:        Up to ${maxDevices} devices (Windows + macOS)`,
+    `Updates Until:  ${updatesUntil} (older versions remain usable forever)`,
+    '',
+    'YOUR 100% OFFLINE LICENSE KEY',
+    '-----------------------------',
+    licenseKey,
+    '',
+    'HOW TO ACTIVATE (ZERO LOGIN, ZERO INTERNET REQUIRED)',
+    '----------------------------------------------------',
+    '1. Download DevClean: https://github.com/paulloo/devclean/releases',
+    '2. Open DevClean -> Click "Settings" (bottom-left) -> Paste key under "Pro / Team Offline License" -> Click "Activate".',
+    '   (In Chinese UI: 设置 -> Pro / Team 离线授权 -> 激活)',
+    '',
+    'Or activate via CLI:',
+    `   ${cliCmd}`,
+    '',
+    '14-day no-questions-asked refund: simply reply to this email with your Order ID.',
+    'Privacy note: License verification runs 100% offline via Ed25519 — zero telemetry or phone-home.',
+  ].join('\n');
+
+  const safeOrder = escapeHtml(orderId);
+  const safeKey = escapeHtml(licenseKey);
+  const safeCli = escapeHtml(cliCmd);
+  const safeTier = escapeHtml(tierLabel);
+  const safeUpdates = escapeHtml(updatesUntil);
+
+  const html = `<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="color-scheme" content="dark" />
+  <title>${escapeHtml(subject)}</title>
+</head>
+<body style="margin:0;padding:0;background-color:#0B0D10;color:#F4F6F8;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,'Helvetica Neue',Arial,sans-serif;-webkit-font-smoothing:antialiased;">
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background-color:#0B0D10;padding:32px 16px;">
+    <tr>
+      <td align="center">
+        <table role="presentation" width="600" cellpadding="0" cellspacing="0" border="0" style="max-width:600px;width:100%;background-color:#12161C;border:1px solid #232A35;border-radius:14px;overflow:hidden;">
+          <!-- Top Emerald Precision Accent Bar -->
+          <tr>
+            <td style="height:4px;background-color:#10B981;font-size:0;line-height:0;">&nbsp;</td>
+          </tr>
+
+          <!-- Header -->
+          <tr>
+            <td style="padding:28px 32px 20px 32px;border-bottom:1px solid #1E242E;">
+              <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
+                <tr>
+                  <td style="vertical-align:middle;">
+                    <span style="display:inline-block;font-size:22px;font-weight:700;letter-spacing:-0.03em;color:#F4F6F8;">Dev<span style="color:#10B981;">Clean</span></span>
+                    <span style="display:inline-block;margin-left:10px;padding:3px 9px;border-radius:999px;background-color:#0D2E24;border:1px solid #14533F;color:#34D399;font-family:'SFMono-Regular',Consolas,'Liberation Mono',Menlo,monospace;font-size:11px;font-weight:600;letter-spacing:0.06em;vertical-align:middle;">${safeTier.toUpperCase()}</span>
+                  </td>
+                  <td align="right" style="vertical-align:middle;font-family:'SFMono-Regular',Consolas,Menlo,monospace;font-size:11px;color:#8B95A5;letter-spacing:0.04em;">
+                    ED25519 OFFLINE LICENSE
+                  </td>
+                </tr>
+              </table>
+              <p style="margin:14px 0 0 0;font-size:15px;line-height:1.6;color:#D1D7E0;">
+                Thank you for supporting <strong style="color:#F4F6F8;">DevClean ${safeTier}</strong>. Your offline cryptographic license key is ready below — zero account login, zero phone-home.
+              </p>
+            </td>
+          </tr>
+
+          <!-- Order Metadata Grid -->
+          <tr>
+            <td style="padding:20px 32px 0 32px;">
+              <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background-color:#0E1217;border:1px solid #1E242E;border-radius:10px;">
+                <tr>
+                  <td style="padding:12px 16px;border-bottom:1px solid #1A2029;width:50%;">
+                    <div style="font-size:11px;text-transform:uppercase;letter-spacing:0.06em;color:#8B95A5;margin-bottom:4px;">Order ID</div>
+                    <div style="font-family:'SFMono-Regular',Consolas,Menlo,monospace;font-size:12px;color:#F4F6F8;word-break:break-all;">${safeOrder}</div>
+                  </td>
+                  <td style="padding:12px 16px;border-bottom:1px solid #1A2029;border-left:1px solid #1A2029;width:50%;">
+                    <div style="font-size:11px;text-transform:uppercase;letter-spacing:0.06em;color:#8B95A5;margin-bottom:4px;">Plan &amp; Devices</div>
+                    <div style="font-family:'SFMono-Regular',Consolas,Menlo,monospace;font-size:12px;color:#34D399;">${safeTier} &middot; Up to ${maxDevices} devices</div>
+                  </td>
+                </tr>
+                <tr>
+                  <td colspan="2" style="padding:10px 16px;">
+                    <span style="font-size:11px;text-transform:uppercase;letter-spacing:0.06em;color:#8B95A5;">Updates Included Until: </span>
+                    <span style="font-family:'SFMono-Regular',Consolas,Menlo,monospace;font-size:12px;color:#F4F6F8;">${safeUpdates}</span>
+                    <span style="font-size:11px;color:#8B95A5;"> (versions released before this date work forever)</span>
+                  </td>
+                </tr>
+              </table>
+            </td>
+          </tr>
+
+          <!-- License Key Box -->
+          <tr>
+            <td style="padding:20px 32px 0 32px;">
+              <div style="font-size:11px;font-weight:600;text-transform:uppercase;letter-spacing:0.08em;color:#34D399;margin-bottom:8px;">
+                Your 100% Offline Ed25519 License Key
+              </div>
+              <div style="background-color:#080A0D;border:1px solid #14533F;border-radius:10px;padding:16px 18px;">
+                <code style="display:block;font-family:'SFMono-Regular',Consolas,'Liberation Mono',Menlo,monospace;font-size:12px;line-height:1.65;color:#F4F6F8;word-break:break-all;user-select:all;-webkit-user-select:all;">${safeKey}</code>
+              </div>
+              <div style="margin-top:6px;font-size:11px;color:#8B95A5;">
+                Tip: Triple-click inside the box above to select the entire key in one click.
+              </div>
+            </td>
+          </tr>
+
+          <!-- Activation Steps -->
+          <tr>
+            <td style="padding:24px 32px 0 32px;">
+              <div style="font-size:13px;font-weight:600;color:#F4F6F8;margin-bottom:12px;">
+                How to Activate (Zero Login Required)
+              </div>
+              <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="font-size:13px;line-height:1.6;color:#C5CDD9;">
+                <tr>
+                  <td style="padding:0 0 8px 0;vertical-align:top;width:24px;color:#10B981;font-family:'SFMono-Regular',Consolas,Menlo,monospace;font-weight:700;">1.</td>
+                  <td style="padding:0 0 8px 0;">
+                    Download the latest release for Windows or macOS from GitHub Releases.
+                  </td>
+                </tr>
+                <tr>
+                  <td style="padding:0 0 12px 0;vertical-align:top;width:24px;color:#10B981;font-family:'SFMono-Regular',Consolas,Menlo,monospace;font-weight:700;">2.</td>
+                  <td style="padding:0 0 12px 0;">
+                    Open DevClean &rarr; click <strong style="color:#F4F6F8;">Settings</strong> (bottom-left) &rarr; paste your key under <strong style="color:#F4F6F8;">Pro / Team Offline License</strong> &rarr; click <strong style="color:#F4F6F8;">Activate</strong>.
+                    <div style="font-size:11.5px;color:#8B95A5;margin-top:2px;">中文界面：左下角「设置」&rarr;「Pro / Team 离线授权」&rarr; 粘贴授权码并点击「激活」</div>
+                  </td>
+                </tr>
+              </table>
+
+              <div style="font-size:11px;text-transform:uppercase;letter-spacing:0.06em;color:#8B95A5;margin:4px 0 6px 0;">Or activate via CLI</div>
+              <div style="background-color:#080A0D;border:1px solid #1E242E;border-radius:8px;padding:12px 14px;">
+                <code style="display:block;font-family:'SFMono-Regular',Consolas,Menlo,monospace;font-size:11.5px;line-height:1.55;color:#A7F3D0;word-break:break-all;user-select:all;-webkit-user-select:all;">${safeCli}</code>
+              </div>
+            </td>
+          </tr>
+
+          <!-- What's Unlocked + CTA -->
+          <tr>
+            <td style="padding:24px 32px 28px 32px;">
+              <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background-color:#0E1217;border:1px solid #1E242E;border-radius:10px;padding:14px 16px;">
+                <tr>
+                  <td style="padding:14px 16px;">
+                    <div style="font-size:12px;font-weight:600;color:#F4F6F8;margin-bottom:8px;">Unlocked in DevClean ${safeTier}</div>
+                    <div style="font-size:12.5px;line-height:1.7;color:#B8C2D1;">
+                      &bull; Custom directory lossless migration (ComfyUI, WeChat, custom model folders)<br />
+                      &bull; Duplicate AI model weight full-path inspection &amp; quick folder reveal<br />
+                      &bull; One-click SHA-256 audit log export (JSON) for compliance &amp; backups<br />
+                      &bull; Up to ${maxDevices} devices on Windows + macOS with 100% offline verification
+                    </div>
+                  </td>
+                </tr>
+              </table>
+
+              <div style="margin-top:22px;text-align:center;">
+                <a href="https://github.com/paulloo/devclean/releases" target="_blank" rel="noopener noreferrer" style="display:inline-block;background-color:#10B981;color:#06130E;font-size:13px;font-weight:700;text-decoration:none;padding:11px 24px;border-radius:8px;letter-spacing:0.01em;">
+                  Download Latest DevClean Release
+                </a>
+              </div>
+            </td>
+          </tr>
+
+          <!-- Footer -->
+          <tr>
+            <td style="padding:18px 32px;background-color:#0E1217;border-top:1px solid #1E242E;font-size:11.5px;line-height:1.6;color:#8B95A5;">
+              <div><strong style="color:#C5CDD9;">14-day no-questions-asked refund:</strong> reply directly to this email with your Order ID (<code style="color:#D1D7E0;font-family:'SFMono-Regular',Consolas,Menlo,monospace;">${safeOrder}</code>).</div>
+              <div style="margin-top:6px;color:#555F70;">DevClean &middot; Safe Disk Governance for AI-Native Developers &middot; Zero Telemetry</div>
+            </td>
+          </tr>
+        </table>
+      </td>
+    </tr>
+  </table>
+</body>
+</html>`;
+
+  return { subject, text, html };
+}
+
 async function sendLicenseEmail(
   env: Env,
   toEmail: string,
   licenseKey: string,
   orderId: string,
-  tier: 'pro' | 'team',
+  payload: LicensePayload,
 ): Promise<void> {
-  const tierLabel = tier === 'team' ? 'Team' : 'Pro';
-  const text = [
-    `Thank you for supporting DevClean (${tierLabel})!`,
-    '',
-    `Order ID: ${orderId}`,
-    '',
-    'Your 100% Offline Ed25519 License Key:',
+  const { subject, text, html } = renderLicenseEmail({
     licenseKey,
-    '',
-    'How to activate (zero login, zero internet required):',
-    '1. Download DevClean: https://github.com/paulloo/devclean/releases',
-    '2. Open DevClean -> Click "规则库 / 设置" (bottom-left) -> Paste key under "Pro / Team 离线授权" -> Click "激活".',
-    `   Or via CLI: devclean license activate "${licenseKey}"`,
-    '',
-    '14-day no-questions-asked refund: reply to this email with your Order ID.',
-  ].join('\n');
+    orderId,
+    tier: payload.tier,
+    maxDevices: payload.max_devices,
+    expiresAt: payload.expires_at,
+  });
 
   const res = await fetch('https://api.resend.com/emails', {
     method: 'POST',
@@ -161,8 +359,9 @@ async function sendLicenseEmail(
     body: JSON.stringify({
       from: env.FROM_EMAIL,
       to: [toEmail],
-      subject: `Your DevClean ${tierLabel} Offline License Key`,
+      subject,
       text,
+      html,
     }),
   });
 
@@ -170,6 +369,16 @@ async function sendLicenseEmail(
     const detail = await res.text();
     throw new Error(`Resend email failed (${res.status}): ${detail}`);
   }
+}
+
+const DEFAULT_CREEM_ALLOWED_PRODUCT_IDS = ['prod_4zOs57csNoe5ZKSpyUZq8R'];
+
+function getAllowedCreemProductIds(env: Env): Set<string> {
+  const configured = (env.CREEM_ALLOWED_PRODUCT_IDS ?? '')
+    .split(',')
+    .map((id) => id.trim())
+    .filter(Boolean);
+  return new Set(configured.length > 0 ? configured : DEFAULT_CREEM_ALLOWED_PRODUCT_IDS);
 }
 
 async function handleCreem(request: Request, env: Env): Promise<Response> {
@@ -184,8 +393,10 @@ async function handleCreem(request: Request, env: Env): Promise<Response> {
     eventType?: string;
     object?: {
       id?: string;
+      product_id?: string;
       customer?: { email?: string };
-      product?: { name?: string };
+      product?: string | { id?: string; name?: string };
+      order?: { product?: string };
     };
   };
 
@@ -193,17 +404,45 @@ async function handleCreem(request: Request, env: Env): Promise<Response> {
     return Response.json({ ignored: true, eventType: evt.eventType });
   }
 
+  const productObj =
+    evt.object?.product && typeof evt.object.product === 'object'
+      ? evt.object.product
+      : undefined;
+  const productId = (
+    (typeof evt.object?.product === 'string'
+      ? evt.object.product
+      : productObj?.id) ??
+    evt.object?.product_id ??
+    evt.object?.order?.product ??
+    ''
+  ).trim();
+
+  // Creem webhooks are store-wide: ignore checkouts for unrelated products.
+  const allowedProductIds = getAllowedCreemProductIds(env);
+  if (!productId || !allowedProductIds.has(productId)) {
+    console.log('[creem] ignoring unrelated product', {
+      productId: productId || null,
+      orderId: evt.object?.id ?? null,
+    });
+    return Response.json({
+      ignored: true,
+      reason: 'unrelated product',
+      productId: productId || null,
+    });
+  }
+
   const email = evt.object?.customer?.email?.trim();
   if (!email) return new Response('Missing customer email', { status: 400 });
 
-  const productName = (evt.object?.product?.name ?? '').toLowerCase();
+  const productName = (productObj?.name ?? '').toLowerCase();
   const tier: 'pro' | 'team' = productName.includes('team') ? 'team' : 'pro';
   const orderId = evt.object?.id ?? 'creem-order';
 
-  const key = await signDevCleanLicense(buildPayload(env, email, tier), env.ED25519_SECRET_KEY);
-  await sendLicenseEmail(env, email, key, orderId, tier);
+  const payload = buildPayload(env, email, tier);
+  const key = await signDevCleanLicense(payload, env.ED25519_SECRET_KEY);
+  await sendLicenseEmail(env, email, key, orderId, payload);
 
-  return Response.json({ ok: true, provider: 'creem', tier });
+  return Response.json({ ok: true, provider: 'creem', tier, productId });
 }
 
 async function handleGumroad(request: Request, env: Env): Promise<Response> {
@@ -229,10 +468,11 @@ async function handleGumroad(request: Request, env: Env): Promise<Response> {
   if (!email) return new Response('Missing email', { status: 400 });
 
   const tier: 'pro' | 'team' = productName.toLowerCase().includes('team') ? 'team' : 'pro';
-  const key = await signDevCleanLicense(buildPayload(env, email, tier), env.ED25519_SECRET_KEY);
+  const payload = buildPayload(env, email, tier);
+  const key = await signDevCleanLicense(payload, env.ED25519_SECRET_KEY);
 
   try {
-    await sendLicenseEmail(env, email, key, orderId, tier);
+    await sendLicenseEmail(env, email, key, orderId, payload);
     return Response.json({ ok: true, provider: 'gumroad', tier, test: isTest, seller_id: sellerId });
   } catch (err) {
     const emailError = err instanceof Error ? err.message : String(err);
@@ -280,8 +520,9 @@ async function handleAfdian(request: Request, env: Env, url: URL): Promise<Respo
     const plan = (order?.plan_title ?? '').toLowerCase();
     const tier: 'pro' | 'team' = plan.includes('team') ? 'team' : 'pro';
     const orderId = order?.out_trade_no ?? 'afdian-order';
-    const key = await signDevCleanLicense(buildPayload(env, email, tier), env.ED25519_SECRET_KEY);
-    await sendLicenseEmail(env, email, key, orderId, tier);
+    const payload = buildPayload(env, email, tier);
+    const key = await signDevCleanLicense(payload, env.ED25519_SECRET_KEY);
+    await sendLicenseEmail(env, email, key, orderId, payload);
   }
 
   // Afdian requires `{ "ec": 200, "em": "" }` to acknowledge receipt.

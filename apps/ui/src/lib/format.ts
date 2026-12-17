@@ -22,17 +22,3 @@ export function humanSplit(bytes: number | undefined | null): { num: string; uni
     unit: units[u],
   };
 }
-
-export const CAT_LABEL: Record<string, string> = {
-  ai_models: 'AI 模型',
-  package_store: '包管理',
-  sdk_and_ide: 'SDK / IDE',
-};
-
-export const TREND_CAT_LABEL: Record<string, string> = {
-  ai: 'AI Agent 与模型',
-  packages: '包管理器缓存',
-  artifacts: '项目构建产物',
-  editor: '编辑器缓存',
-  other: '其他开发缓存',
-};

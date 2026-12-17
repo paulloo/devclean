@@ -54,7 +54,7 @@ pub fn status(service: State<'_, AppService>) -> CmdResult {
 #[tauri::command]
 pub fn scan(app: AppHandle, service: State<'_, AppService>) -> CmdResult {
     if !service.try_begin_scan() {
-        return ok(&json!({ "started": false, "reason": "扫描正在进行中" }));
+        return ok(&json!({ "started": false, "reason": "A scan is already in progress" }));
     }
     let cancel = service.cancel_token();
     let app_for_progress = app.clone();
@@ -171,7 +171,7 @@ pub fn scan_projects(
     roots: Option<Vec<String>>,
 ) -> CmdResult {
     if !service.try_begin_project_scan() {
-        return ok(&json!({ "started": false, "reason": "项目扫描正在进行中" }));
+        return ok(&json!({ "started": false, "reason": "A project scan is already in progress" }));
     }
     let list: Vec<PathBuf> = match roots {
         Some(values) if !values.is_empty() => values.into_iter().map(PathBuf::from).collect(),
@@ -345,7 +345,7 @@ pub fn migrate_asset(
     target_drive: String,
 ) -> CmdResult {
     if !service.try_begin_migration() {
-        return ok(&json!({ "started": false, "reason": "已有搬家任务正在进行中" }));
+        return ok(&json!({ "started": false, "reason": "A migration task is already in progress" }));
     }
     let app_for_progress = app.clone();
     tauri::async_runtime::spawn_blocking(move || {
@@ -381,7 +381,7 @@ pub fn rollback_migration(
     migration_id: String,
 ) -> CmdResult {
     if !service.try_begin_migration() {
-        return ok(&json!({ "started": false, "reason": "已有搬家任务正在进行中" }));
+        return ok(&json!({ "started": false, "reason": "A migration task is already in progress" }));
     }
     let app_for_progress = app.clone();
     tauri::async_runtime::spawn_blocking(move || {
@@ -464,7 +464,7 @@ pub fn migrate_custom_dir(
     target_drive: String,
 ) -> CmdResult {
     if !service.try_begin_migration() {
-        return ok(&json!({ "started": false, "reason": "已有搬家任务正在进行中" }));
+        return ok(&json!({ "started": false, "reason": "A migration task is already in progress" }));
     }
     let app_for_progress = app.clone();
     tauri::async_runtime::spawn_blocking(move || {
@@ -501,4 +501,14 @@ pub fn license_status(service: State<'_, AppService>) -> CmdResult {
 #[tauri::command]
 pub fn activate_license(service: State<'_, AppService>, key: String) -> CmdResult {
     wrap(service.activate_license(&key))
+}
+
+#[tauri::command]
+pub fn deactivate_license(service: State<'_, AppService>) -> CmdResult {
+    wrap(service.deactivate_license())
+}
+
+#[tauri::command]
+pub fn reveal_model_location(service: State<'_, AppService>, path: String) -> CmdResult {
+    wrap(service.reveal_model_location(&path))
 }
