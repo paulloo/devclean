@@ -39,6 +39,7 @@ export interface DuplicateModelsReport {
   }>;
   total_wasted_bytes: number;
   files_scanned: number;
+  roots_scanned?: string[];
 }
 
 export interface CliInstallStatus {
@@ -55,6 +56,7 @@ export interface AppStatus {
   platform: string;
   include_artifacts: boolean;
   project_roots: string[];
+  model_roots?: string[];
   excluded_paths: string[];
   sentinel?: SentinelSettings;
   license?: LicenseStatus;

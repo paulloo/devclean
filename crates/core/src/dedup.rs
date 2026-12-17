@@ -9,11 +9,12 @@
 //!
 //! Strictly read-only: never deletes any model weight automatically.
 
+use crate::config::Config;
 use crate::platform;
 use rayon::prelude::*;
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::fs::{self, File};
 use std::io::{Read, Seek, SeekFrom};
 use std::path::{Path, PathBuf};
@@ -44,6 +45,8 @@ pub struct DuplicateModelsReport {
     pub groups: Vec<DuplicateModelGroup>,
     pub total_wasted_bytes: u64,
     pub files_scanned: u64,
+    #[serde(default)]
+    pub roots_scanned: Vec<String>,
 }
 
 struct ModelRootSpec {
@@ -69,34 +72,239 @@ static MODEL_ROOTS: &[ModelRootSpec] = &[
         pattern: "~/.cache/lm-studio/models",
     },
     ModelRootSpec {
+        provider: "LM Studio",
+        pattern: "~/.lmstudio/models",
+    },
+    ModelRootSpec {
         provider: "PyTorch",
         pattern: "~/.cache/torch",
     },
 ];
 
-/// Scan default local AI model directories for duplicate weight files.
+#[cfg(windows)]
+static DRIVE_MODEL_SUBDIRS: &[(&str, &str)] = &[
+    ("Ollama", r"ollama\models\blobs"),
+    ("Ollama", r".ollama\models\blobs"),
+    ("Ollama", r"OllamaModels\blobs"),
+    ("Ollama", r"OllamaModels"),
+    ("Ollama", r"AI\ollama\models\blobs"),
+    ("HuggingFace", r"huggingface\hub"),
+    ("HuggingFace", r".cache\huggingface\hub"),
+    ("HuggingFace", r"hf_cache\hub"),
+    ("HuggingFace", r"AI\huggingface\hub"),
+    ("HuggingFace", r"models\huggingface"),
+    ("ModelScope", r"modelscope"),
+    ("ModelScope", r".cache\modelscope"),
+    ("ModelScope", r"AI\modelscope"),
+    ("LM Studio", r"lm-studio\models"),
+    ("LM Studio", r"LMStudio\models"),
+    ("LM Studio", r".lmstudio\models"),
+    ("LM Studio", r".cache\lm-studio\models"),
+    ("LM Studio", r"AI\lm-studio\models"),
+    ("PyTorch", r".cache\torch"),
+    ("PyTorch", r"torch"),
+    ("PyTorch", r"AI\torch"),
+    ("ComfyUI", r"ComfyUI\models"),
+    ("ComfyUI", r"AI\ComfyUI\models"),
+    ("Local Models", r"models"),
+    ("Local Models", r"AI\models"),
+    ("Local Models", r"LLM\models"),
+    ("Local Models", r"LLMs"),
+    // DevClean lossless-migrated stores on non-system drives
+    ("Ollama", r"DevClean-Migrated\ollama_models\blobs"),
+    ("HuggingFace", r"DevClean-Migrated\hf_cache\hub"),
+    ("ModelScope", r"DevClean-Migrated\modelscope_cache"),
+    ("LM Studio", r"DevClean-Migrated\lmstudio_models"),
+    ("PyTorch", r"DevClean-Migrated\torch_cache"),
+];
+
+fn canonical_key(path: &Path) -> PathBuf {
+    fs::canonicalize(path).unwrap_or_else(|_| platform::display_path(path))
+}
+
+fn push_unique_root(
+    out: &mut Vec<(String, PathBuf)>,
+    seen: &mut HashSet<PathBuf>,
+    provider: &str,
+    path: PathBuf,
+) {
+    if !path.is_dir() {
+        return;
+    }
+    let key = canonical_key(&path);
+    if seen.insert(key) {
+        out.push((provider.to_string(), platform::display_path(&path)));
+    }
+}
+
+fn env_dir(key: &str) -> Option<PathBuf> {
+    std::env::var_os(key)
+        .map(PathBuf::from)
+        .filter(|p| !p.as_os_str().is_empty())
+}
+
+/// Extract custom `downloadsFolder` from LM Studio's `settings.json` when present.
+fn discover_lmstudio_config_root() -> Option<PathBuf> {
+    for pattern in ["~/.lmstudio/settings.json", "~/.cache/lm-studio/settings.json"] {
+        let Some(cfg_path) = platform::expand_pattern(pattern) else {
+            continue;
+        };
+        let Ok(text) = fs::read_to_string(&cfg_path) else {
+            continue;
+        };
+        let Ok(val) = serde_json::from_str::<serde_json::Value>(&text) else {
+            continue;
+        };
+        if let Some(folder) = val.get("downloadsFolder").and_then(|v| v.as_str()) {
+            let p = PathBuf::from(folder.trim());
+            if p.is_dir() {
+                return Some(p);
+            }
+        }
+    }
+    None
+}
+
+/// Discover all local AI model roots across:
+/// 1. Explicit environment variables (`OLLAMA_MODELS`, `HF_HOME`, `HUGGINGFACE_HUB_CACHE`,
+///    `MODELSCOPE_CACHE`, `TORCH_HOME`, `LMSTUDIO_MODELS_DIR`) & LM Studio config.
+/// 2. Default user-home model stores.
+/// 3. DevClean-migrated model targets (when `cfg` is supplied).
+/// 4. Well-known model directories across all fixed local drives (e.g. `D:\`, `E:\`).
+/// 5. User-configured custom model roots.
+pub fn discover_model_roots(
+    cfg: Option<&Config>,
+    extra_roots: &[PathBuf],
+) -> Vec<(String, PathBuf)> {
+    let mut out = Vec::new();
+    let mut seen: HashSet<PathBuf> = HashSet::new();
+
+    // 1. Environment variables (highest accuracy, covers any drive).
+    if let Some(p) = env_dir("OLLAMA_MODELS") {
+        let blobs = p.join("blobs");
+        if blobs.is_dir() {
+            push_unique_root(&mut out, &mut seen, "Ollama", blobs);
+        } else {
+            push_unique_root(&mut out, &mut seen, "Ollama", p);
+        }
+    }
+    if let Some(p) = env_dir("HUGGINGFACE_HUB_CACHE") {
+        push_unique_root(&mut out, &mut seen, "HuggingFace", p);
+    }
+    if let Some(p) = env_dir("HF_HOME") {
+        let hub = p.join("hub");
+        if hub.is_dir() {
+            push_unique_root(&mut out, &mut seen, "HuggingFace", hub);
+        } else {
+            push_unique_root(&mut out, &mut seen, "HuggingFace", p);
+        }
+    }
+    if let Some(p) = env_dir("MODELSCOPE_CACHE") {
+        push_unique_root(&mut out, &mut seen, "ModelScope", p);
+    }
+    if let Some(p) = env_dir("TORCH_HOME") {
+        push_unique_root(&mut out, &mut seen, "PyTorch", p);
+    }
+    if let Some(p) = env_dir("LMSTUDIO_MODELS_DIR") {
+        push_unique_root(&mut out, &mut seen, "LM Studio", p);
+    }
+    if let Some(p) = discover_lmstudio_config_root() {
+        push_unique_root(&mut out, &mut seen, "LM Studio", p);
+    }
+
+    // 2. Default user-home model directories.
+    for spec in MODEL_ROOTS {
+        if let Some(p) = platform::expand_pattern(spec.pattern) {
+            push_unique_root(&mut out, &mut seen, spec.provider, p);
+        }
+    }
+
+    // 3. DevClean migrated AI model targets (on D:/E:/etc.).
+    if let Some(cfg) = cfg {
+        for m in crate::migrate::list_manifests(cfg) {
+            if m.state != "Migrated" {
+                continue;
+            }
+            let target = PathBuf::from(&m.target_path);
+            let provider = match m.asset_id.as_str() {
+                "ollama_models" => {
+                    let blobs = target.join("blobs");
+                    if blobs.is_dir() {
+                        push_unique_root(&mut out, &mut seen, "Ollama", blobs);
+                        continue;
+                    }
+                    "Ollama"
+                }
+                "hf_cache" => {
+                    let hub = target.join("hub");
+                    if hub.is_dir() {
+                        push_unique_root(&mut out, &mut seen, "HuggingFace", hub);
+                        continue;
+                    }
+                    "HuggingFace"
+                }
+                "modelscope_cache" => "ModelScope",
+                "lmstudio_models" => "LM Studio",
+                "torch_cache" => "PyTorch",
+                _ => continue,
+            };
+            push_unique_root(&mut out, &mut seen, provider, target);
+        }
+    }
+
+    // 4. Targeted multi-drive probe across all fixed drives (non-recursive).
+    #[cfg(windows)]
+    {
+        for drive in crate::migrate::list_drives() {
+            let root = PathBuf::from(&drive.root);
+            for (provider, rel) in DRIVE_MODEL_SUBDIRS {
+                push_unique_root(&mut out, &mut seen, provider, root.join(rel));
+            }
+        }
+    }
+
+    // 5. User-configured custom model roots.
+    for custom in extra_roots {
+        push_unique_root(&mut out, &mut seen, "Custom", custom.clone());
+    }
+
+    out
+}
+
+/// Scan default local AI model directories (plus env vars & fixed drives) for duplicates.
 pub fn scan_default_model_duplicates() -> DuplicateModelsReport {
-    let roots: Vec<(String, PathBuf)> = MODEL_ROOTS
-        .iter()
-        .filter_map(|spec| {
-            let p = platform::expand_pattern(spec.pattern)?;
-            p.is_dir().then(|| (spec.provider.to_string(), p))
-        })
-        .collect();
+    let roots = discover_model_roots(None, &[]);
+    scan_roots_for_duplicates(&roots, DEFAULT_MIN_MODEL_BYTES)
+}
+
+/// Scan all discovered local AI model directories (env vars, defaults, migrated
+/// targets, multi-drive known folders, and user custom roots) for duplicates.
+pub fn scan_model_duplicates(cfg: &Config, extra_roots: &[PathBuf]) -> DuplicateModelsReport {
+    let roots = discover_model_roots(Some(cfg), extra_roots);
     scan_roots_for_duplicates(&roots, DEFAULT_MIN_MODEL_BYTES)
 }
 
 /// Check whether `target` lies inside one of the known local AI model roots.
 pub fn is_known_model_path(target: &Path) -> bool {
+    is_known_model_path_with_extras(target, None, &[])
+}
+
+/// Check whether `target` lies inside any discovered or user-configured AI model root.
+pub fn is_known_model_path_with_extras(
+    target: &Path,
+    cfg: Option<&Config>,
+    extra_roots: &[PathBuf],
+) -> bool {
     let Ok(canon_target) = fs::canonicalize(target) else {
         return false;
     };
-    MODEL_ROOTS.iter().any(|spec| {
-        platform::expand_pattern(spec.pattern)
-            .and_then(|root| fs::canonicalize(root).ok())
-            .map(|canon_root| canon_target.starts_with(&canon_root))
-            .unwrap_or(false)
-    })
+    discover_model_roots(cfg, extra_roots)
+        .into_iter()
+        .any(|(_, root)| {
+            fs::canonicalize(root)
+                .map(|canon_root| canon_target.starts_with(&canon_root))
+                .unwrap_or(false)
+        })
 }
 
 /// Core 2-stage duplicate detector over arbitrary `(provider, root)` pairs.
@@ -105,7 +313,12 @@ pub fn scan_roots_for_duplicates(
     min_bytes: u64,
 ) -> DuplicateModelsReport {
     let mut candidates: Vec<ModelFileCopy> = Vec::new();
+    let mut seen_files: HashSet<PathBuf> = HashSet::new();
     let mut files_scanned: u64 = 0;
+    let roots_scanned: Vec<String> = roots
+        .iter()
+        .map(|(_, p)| platform::display_path(p).to_string_lossy().into_owned())
+        .collect();
 
     for (provider, root) in roots {
         let mut stack = vec![root.clone()];
@@ -124,6 +337,10 @@ pub fn scan_roots_for_duplicates(
                 if meta.is_dir() {
                     stack.push(path);
                 } else if meta.is_file() {
+                    let canon = canonical_key(&path);
+                    if !seen_files.insert(canon) {
+                        continue;
+                    }
                     files_scanned = files_scanned.saturating_add(1);
                     let len = meta.len();
                     if len >= min_bytes && is_weight_file(&path) {
@@ -192,6 +409,7 @@ pub fn scan_roots_for_duplicates(
         groups,
         total_wasted_bytes,
         files_scanned,
+        roots_scanned,
     }
 }
 
@@ -277,5 +495,45 @@ mod tests {
         assert_eq!(report.groups.len(), 1);
         assert_eq!(report.groups[0].copies.len(), 2);
         assert_eq!(report.total_wasted_bytes, 256 * 1024);
+        assert_eq!(report.roots_scanned.len(), 2);
+    }
+
+    #[test]
+    fn overlapping_roots_do_not_report_self_duplicates() {
+        let tmp = tempdir().unwrap();
+        let parent = tmp.path().join("ai");
+        let child = parent.join("models");
+        fs::create_dir_all(&child).unwrap();
+
+        let payload = vec![0x55u8; 256 * 1024];
+        fs::write(child.join("llama-8b.gguf"), &payload).unwrap();
+
+        let report = scan_roots_for_duplicates(
+            &[
+                ("Local Models".into(), parent),
+                ("Custom".into(), child),
+            ],
+            128 * 1024,
+        );
+        assert_eq!(report.files_scanned, 1);
+        assert_eq!(report.groups.len(), 0);
+        assert_eq!(report.total_wasted_bytes, 0);
+    }
+
+    #[test]
+    fn custom_extra_roots_are_included_and_authorized() {
+        let tmp = tempdir().unwrap();
+        let custom_dir = tmp.path().join("d-drive-models");
+        fs::create_dir_all(&custom_dir).unwrap();
+        let weight = custom_dir.join("qwen-14b.gguf");
+        fs::write(&weight, vec![0x11u8; 64]).unwrap();
+
+        let roots = discover_model_roots(None, std::slice::from_ref(&custom_dir));
+        assert!(roots.iter().any(|(p, r)| p == "Custom" && r == &custom_dir));
+        assert!(is_known_model_path_with_extras(
+            &weight,
+            None,
+            std::slice::from_ref(&custom_dir)
+        ));
     }
 }

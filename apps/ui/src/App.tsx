@@ -1123,6 +1123,7 @@ export const App: React.FC = () => {
                         {dedupReport && (
                           <span className="panel-meta">
                             {t('pro.dedupStats', {
+                              roots: dedupReport.roots_scanned?.length ?? 0,
                               files: dedupReport.files_scanned,
                               wasted: human(dedupReport.total_wasted_bytes),
                             })}

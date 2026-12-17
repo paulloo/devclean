@@ -70,6 +70,8 @@ struct UserPrefs {
     #[serde(default)]
     project_roots: Option<Vec<PathBuf>>,
     #[serde(default)]
+    model_roots: Vec<PathBuf>,
+    #[serde(default)]
     excluded: Vec<PathBuf>,
     #[serde(default)]
     retained: Vec<PathBuf>,
@@ -82,6 +84,7 @@ impl Default for UserPrefs {
         Self {
             include_artifacts: true,
             project_roots: None,
+            model_roots: Vec::new(),
             excluded: Vec::new(),
             retained: Vec::new(),
             sentinel: SentinelSettings::default(),
@@ -115,6 +118,7 @@ pub struct AppService {
     excluded: Mutex<Vec<PathBuf>>,
     retained: Mutex<Vec<PathBuf>>,
     project_roots: Mutex<Option<Vec<PathBuf>>>,
+    model_roots: Mutex<Vec<PathBuf>>,
     /// Last project scan, kept so "open directory" can be whitelisted and a
     /// view reload does not force a re-walk.
     last_projects: Mutex<Option<ProjectScanResult>>,
@@ -157,6 +161,7 @@ impl AppService {
             excluded: Mutex::new(prefs.excluded),
             retained: Mutex::new(prefs.retained),
             project_roots: Mutex::new(prefs.project_roots),
+            model_roots: Mutex::new(prefs.model_roots),
             last_projects: Mutex::new(None),
             known_project_paths: Mutex::new(Vec::new()),
             scan_running: Arc::new(AtomicBool::new(false)),
@@ -214,6 +219,7 @@ impl AppService {
                 .lock()
                 .unwrap_or_else(|e| e.into_inner())
                 .clone(),
+            model_roots: self.model_roots(),
             excluded: self.excluded_snapshot(),
             retained: self
                 .retained
@@ -392,8 +398,21 @@ impl AppService {
         crate::migrate::recover_interrupted_migration(&self.cfg, migration_id)
     }
 
+    pub fn model_roots(&self) -> Vec<PathBuf> {
+        self.model_roots
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .clone()
+    }
+
+    pub fn set_model_roots(&self, roots: Vec<PathBuf>) {
+        *self.model_roots.lock().unwrap_or_else(|e| e.into_inner()) = roots;
+        self.persist_prefs();
+    }
+
     pub fn scan_duplicate_models(&self) -> crate::dedup::DuplicateModelsReport {
-        crate::dedup::scan_default_model_duplicates()
+        let extra = self.model_roots();
+        crate::dedup::scan_model_duplicates(&self.cfg, &extra)
     }
 
     pub fn license_status(&self) -> crate::license::LicenseStatus {
@@ -415,7 +434,8 @@ impl AppService {
             ));
         }
         let path = PathBuf::from(raw);
-        if !crate::dedup::is_known_model_path(&path) {
+        let extra = self.model_roots();
+        if !crate::dedup::is_known_model_path_with_extras(&path, Some(&self.cfg), &extra) {
             return Err(DevcleanError::UnsafeOperation(
                 "path is outside known local AI model directories".into(),
             ));
@@ -674,6 +694,8 @@ impl AppService {
             "scan_running": self.is_scanning(),
             "projects_running": self.is_scanning_projects(),
             "project_roots": self.project_roots()
+                .iter().map(|p| p.to_string_lossy().to_string()).collect::<Vec<_>>(),
+            "model_roots": self.model_roots()
                 .iter().map(|p| p.to_string_lossy().to_string()).collect::<Vec<_>>(),
             "excluded_paths": self.excluded_snapshot()
                 .iter().map(|p| p.to_string_lossy().to_string()).collect::<Vec<_>>(),

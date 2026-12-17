@@ -1205,6 +1205,78 @@ pub fn discover_extra_rules() -> Vec<Rule> {
             }
         }
     }
+
+    // Discover AI model caches stored on non-system fixed drives (e.g. D:\huggingface\hub).
+    // Deduplication in ScanService ensures a path already resolved via env vars is never listed twice.
+    #[cfg(windows)]
+    {
+        const DRIVE_AI_CACHES: &[(&str, &str, &[&str], &str, &str)] = &[
+            (
+                "huggingface",
+                "Hugging Face",
+                &[
+                    r"huggingface\hub",
+                    r".cache\huggingface\hub",
+                    r"hf_cache\hub",
+                    r"AI\huggingface\hub",
+                ],
+                "其他磁盘上的 Hugging Face Hub 本地模型权重缓存",
+                "下次加载对应模型需重新从远端下载权重；代码不受影响",
+            ),
+            (
+                "modelscope",
+                "ModelScope",
+                &[
+                    r"modelscope\hub",
+                    r".cache\modelscope\hub",
+                    r"AI\modelscope\hub",
+                ],
+                "其他磁盘上的魔搭 ModelScope 本地模型权重缓存",
+                "下次加载模型需重新下载权重；代码与配置不受影响",
+            ),
+            (
+                "torch",
+                "PyTorch",
+                &[r".cache\torch", r"AI\torch"],
+                "其他磁盘上的 PyTorch 预训练模型与 Hub 缓存",
+                "下次加载预训练权重会重新下载；训练代码与本地 checkpoint 不受影响",
+            ),
+        ];
+
+        for drive in crate::migrate::list_drives() {
+            if drive.is_system {
+                continue;
+            }
+            let drive_root = PathBuf::from(&drive.root);
+            let drive_tag = drive
+                .letter
+                .trim_end_matches(':')
+                .to_ascii_lowercase();
+            for (prefix, tool, rels, reason, hint) in DRIVE_AI_CACHES {
+                let found: Vec<String> = rels
+                    .iter()
+                    .map(|rel| drive_root.join(rel))
+                    .filter(|p| p.is_dir())
+                    .map(|p| p.to_string_lossy().to_string())
+                    .collect();
+                if found.is_empty() {
+                    continue;
+                }
+                let refs: Vec<&str> = found.iter().map(String::as_str).collect();
+                out.push(rule(
+                    &format!("{prefix}.drive-{drive_tag}"),
+                    tool,
+                    Level::L2,
+                    &[],
+                    &[],
+                    &refs,
+                    reason,
+                    hint,
+                ));
+            }
+        }
+    }
+
     out
 }
 
