@@ -4,7 +4,6 @@
   "version": "0.1.0",
   "identifier": "com.devclean.desktop",
   "build": {
-    "beforeBuildCommand": "npm --prefix ../ui run build",
     "frontendDist": "../ui/dist"
   },
   "app": {
