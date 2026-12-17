@@ -6,8 +6,11 @@
 //! - Never mixes virtual-disk figures into the cache cleanup "expected release"
 //!   total; these numbers are presented separately with manual guidance.
 
-use crate::platform::{display_path, long_path};
+use crate::platform::display_path;
+#[cfg(windows)]
+use crate::platform::long_path;
 use serde::{Deserialize, Serialize};
+#[cfg(windows)]
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::Command;
