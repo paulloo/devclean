@@ -755,7 +755,6 @@ dependencies = [
 name = "devclean-core"
 version = "0.1.0"
 dependencies = [
- "anyhow",
  "chrono",
  "directories",
  "ed25519-dalek",

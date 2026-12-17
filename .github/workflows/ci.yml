@@ -22,9 +22,10 @@ jobs:
         with:
           node-version: '20'
       - name: Build React UI bundle
+        working-directory: apps/ui
         run: |
-          npm --prefix apps/ui install
-          npm --prefix apps/ui run build
+          npm ci
+          npm run build
       - uses: dtolnay/rust-toolchain@stable
         with:
           components: rustfmt, clippy

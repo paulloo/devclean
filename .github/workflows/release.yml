@@ -18,9 +18,10 @@ jobs:
         with:
           node-version: '20'
       - name: Build React UI bundle
+        working-directory: apps/ui
         run: |
-          npm --prefix apps/ui install
-          npm --prefix apps/ui run build
+          npm ci
+          npm run build
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
       - name: Run workspace unit tests
@@ -52,9 +53,10 @@ jobs:
         with:
           node-version: '20'
       - name: Build React UI bundle
+        working-directory: apps/ui
         run: |
-          npm --prefix apps/ui install
-          npm --prefix apps/ui run build
+          npm ci
+          npm run build
       - uses: dtolnay/rust-toolchain@stable
         with:
           targets: aarch64-apple-darwin,x86_64-apple-darwin
@@ -91,9 +93,10 @@ jobs:
         with:
           node-version: '20'
       - name: Build React UI bundle
+        working-directory: apps/ui
         run: |
-          npm --prefix apps/ui install
-          npm --prefix apps/ui run build
+          npm ci
+          npm run build
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
       - name: Install Linux Tauri system deps
