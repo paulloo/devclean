@@ -253,6 +253,17 @@ pub fn set_project_roots(service: State<'_, AppService>, roots: Vec<String>) -> 
 }
 
 #[tauri::command]
+pub fn set_model_roots(service: State<'_, AppService>, roots: Vec<String>) -> CmdResult {
+    service.set_model_roots(roots.into_iter().map(PathBuf::from).collect());
+    let saved: Vec<String> = service
+        .model_roots()
+        .iter()
+        .map(|p| p.to_string_lossy().to_string())
+        .collect();
+    ok(&json!({ "updated": true, "roots": saved }))
+}
+
+#[tauri::command]
 pub fn set_include_artifacts(service: State<'_, AppService>, enabled: bool) -> CmdResult {
     service.set_include_artifacts(enabled);
     ok(&json!({ "updated": true, "include_artifacts": enabled }))
@@ -436,11 +447,13 @@ pub fn check_sentinel(app: AppHandle, service: State<'_, AppService>) -> CmdResu
 }
 
 #[tauri::command]
-pub async fn scan_duplicate_models() -> CmdResult {
-    let report =
-        tauri::async_runtime::spawn_blocking(devclean_core::dedup::scan_default_model_duplicates)
-            .await
-            .map_err(|e| json!({ "code": "SCAN_FAILED", "message": e.to_string() }).to_string())?;
+pub async fn scan_duplicate_models(app: AppHandle) -> CmdResult {
+    let report = tauri::async_runtime::spawn_blocking(move || {
+        let svc = app.state::<AppService>();
+        svc.scan_duplicate_models()
+    })
+    .await
+    .map_err(|e| json!({ "code": "SCAN_FAILED", "message": e.to_string() }).to_string())?;
     ok(&report)
 }
 

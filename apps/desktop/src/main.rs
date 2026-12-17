@@ -132,6 +132,7 @@ fn main() {
             commands::cancel_project_scan,
             commands::open_project_location,
             commands::set_project_roots,
+            commands::set_model_roots,
             commands::set_include_artifacts,
             commands::rules,
             commands::update_check,

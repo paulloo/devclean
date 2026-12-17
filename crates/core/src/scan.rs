@@ -120,6 +120,7 @@ impl<'a> ScanService<'a> {
         // ---- Phase 1: resolve every real path for every rule -------------
         let mut warnings = Vec::new();
         let mut targets: Vec<ScanTarget> = Vec::new();
+        let mut seen_target_paths: HashSet<String> = HashSet::new();
         for (index, rule) in rules.iter().enumerate() {
             if cancel.load(Ordering::Relaxed) {
                 return Err(cancelled());
@@ -135,7 +136,8 @@ impl<'a> ScanService<'a> {
                 warnings.push(warning.clone());
             }
             for path in outcome.paths {
-                if !self.is_excluded(&path) {
+                let key = normalize(&fs::canonicalize(&path).unwrap_or_else(|_| path.clone()));
+                if !self.is_excluded(&path) && seen_target_paths.insert(key) {
                     targets.push(ScanTarget {
                         rule_id: rule.id.clone(),
                         tool: rule.tool.clone(),

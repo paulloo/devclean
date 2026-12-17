@@ -82,6 +82,7 @@ export const SettingsDrawer: React.FC<{
   const [thresholdGb, setThresholdGb] = useState(20);
   const [licenseKey, setLicenseKey] = useState('');
   const [rootsText, setRootsText] = useState('');
+  const [modelRootsText, setModelRootsText] = useState('');
   const [excludedText, setExcludedText] = useState('');
   const [cliStatus, setCliStatus] = useState<CliInstallStatus | null>(null);
   const [cliBusy, setCliBusy] = useState(false);
@@ -104,6 +105,7 @@ export const SettingsDrawer: React.FC<{
           setThresholdGb(st.sentinel.threshold_gb);
         }
         setRootsText((st.project_roots ?? []).join('\n'));
+        setModelRootsText((st.model_roots ?? []).join('\n'));
         setExcludedText((st.excluded_paths ?? []).join('\n'));
       })
       .catch(() => {});
@@ -259,6 +261,29 @@ export const SettingsDrawer: React.FC<{
               value={rootsText}
               onChange={(e) => setRootsText(e.target.value)}
               placeholder={'D:\\repos\nC:\\Users\\you\\Projects'}
+            />
+          </div>
+
+          <div className="field-group">
+            <div className="field-label">
+              <span>{t('settings.modelRootsLabel')}</span>
+              <button
+                className="btn sm ghost"
+                type="button"
+                onClick={async () => {
+                  const roots = modelRootsText.split(/\r?\n/).map((s) => s.trim()).filter(Boolean);
+                  await ipcCall('set_model_roots', { roots });
+                  onToast(t('settings.modelRootsSaved', { count: roots.length }));
+                }}
+              >
+                {t('settings.saveModelRoots')}
+              </button>
+            </div>
+            <textarea
+              className="textarea"
+              value={modelRootsText}
+              onChange={(e) => setModelRootsText(e.target.value)}
+              placeholder={t('settings.modelRootsPlaceholder')}
             />
           </div>
 
