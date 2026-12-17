@@ -145,7 +145,10 @@ fn env_dir(key: &str) -> Option<PathBuf> {
 
 /// Extract custom `downloadsFolder` from LM Studio's `settings.json` when present.
 fn discover_lmstudio_config_root() -> Option<PathBuf> {
-    for pattern in ["~/.lmstudio/settings.json", "~/.cache/lm-studio/settings.json"] {
+    for pattern in [
+        "~/.lmstudio/settings.json",
+        "~/.cache/lm-studio/settings.json",
+    ] {
         let Some(cfg_path) = platform::expand_pattern(pattern) else {
             continue;
         };
@@ -509,10 +512,7 @@ mod tests {
         fs::write(child.join("llama-8b.gguf"), &payload).unwrap();
 
         let report = scan_roots_for_duplicates(
-            &[
-                ("Local Models".into(), parent),
-                ("Custom".into(), child),
-            ],
+            &[("Local Models".into(), parent), ("Custom".into(), child)],
             128 * 1024,
         );
         assert_eq!(report.files_scanned, 1);

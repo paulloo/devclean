@@ -1248,10 +1248,7 @@ pub fn discover_extra_rules() -> Vec<Rule> {
                 continue;
             }
             let drive_root = PathBuf::from(&drive.root);
-            let drive_tag = drive
-                .letter
-                .trim_end_matches(':')
-                .to_ascii_lowercase();
+            let drive_tag = drive.letter.trim_end_matches(':').to_ascii_lowercase();
             for (prefix, tool, rels, reason, hint) in DRIVE_AI_CACHES {
                 let found: Vec<String> = rels
                     .iter()
