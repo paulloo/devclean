@@ -1064,10 +1064,10 @@ fn is_forbidden_custom_source(path: &Path) -> bool {
     if FORBIDDEN_EXACT.iter().any(|f| trimmed == *f) {
         return true;
     }
-    path.components().any(|c| {
-        let s = c.as_os_str().to_string_lossy();
-        crate::rules::is_protected_component(&s)
-    })
+    trimmed
+        .split('\\')
+        .filter(|seg| !seg.is_empty())
+        .any(crate::rules::is_protected_component)
 }
 
 /// Core transactional migration engine, separated from drive discovery so it

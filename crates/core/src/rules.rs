@@ -1230,12 +1230,13 @@ mod tests {
 
     #[test]
     fn builtin_ruleset_is_substantially_expanded() {
-        assert!(builtin_rules().len() >= 45);
-        assert!(builtin_rules().iter().any(|r| r.tool == "Claude"));
-        assert!(builtin_rules().iter().any(|r| r.id == "claude-code.caches"));
-        assert!(builtin_rules().iter().any(|r| r.id == "huggingface.hub"));
-        assert!(builtin_rules().iter().any(|r| r.id == "ai.agent-assets" && r.protected));
-        assert!(builtin_rules().iter().any(|r| r.level == Level::L3 && r.protected));
+        let win = windows_rules();
+        assert!(win.len() >= 45);
+        assert!(win.iter().any(|r| r.tool == "Claude"));
+        assert!(win.iter().any(|r| r.id == "claude-code.caches"));
+        assert!(win.iter().any(|r| r.id == "huggingface.hub"));
+        assert!(win.iter().any(|r| r.id == "ai.agent-assets" && r.protected));
+        assert!(win.iter().any(|r| r.level == Level::L3 && r.protected));
 
         let mac = macos_rules();
         assert!(mac.len() >= 30);
@@ -1243,6 +1244,11 @@ mod tests {
         assert!(mac.iter().any(|r| r.id == "homebrew.cache"));
         assert!(mac.iter().any(|r| r.id == "claude-code.caches"));
         assert!(mac.iter().any(|r| r.id == "ai.agent-assets" && r.protected));
+
+        let lin = linux_rules();
+        assert!(lin.len() >= 18);
+        assert!(lin.iter().any(|r| r.id == "claude-code.caches"));
+        assert!(lin.iter().any(|r| r.id == "ai.agent-assets" && r.protected));
     }
 
     #[test]
@@ -1251,11 +1257,18 @@ mod tests {
         // contains config, credentials and binaries. They must only ever be
         // used with a suffix that narrows down to the cache subdirectory.
         for id in ["cargo.registry-cache", "cargo.registry-src", "pnpm.store", "gradle.caches"] {
-            let r = builtin_rules().into_iter().find(|r| r.id == id).unwrap();
+            let r = windows_rules().into_iter().find(|r| r.id == id).unwrap();
             assert!(!r.probe.env_suffix.is_empty(), "{id} must declare a suffix");
             assert!(
                 !r.probe.env_keys.iter().any(|k| k.contains("HOME") || k == "PNPM_HOME"),
                 "{id} must not treat a home variable as the cache itself"
+            );
+        }
+        for r in builtin_rules() {
+            assert!(
+                !r.probe.env_keys.iter().any(|k| k == "CARGO_HOME" || k == "PNPM_HOME" || k == "GRADLE_USER_HOME"),
+                "{} must not treat a home variable as the cache itself",
+                r.id
             );
         }
     }

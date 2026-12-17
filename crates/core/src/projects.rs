@@ -710,10 +710,11 @@ mod tests {
         // Dirty worktree has an untracked file and must NEVER be flagged as orphan.
         touch(&wt_dirty.join("wip.txt"));
 
-        assert_eq!(
-            parse_worktree_gitfile(&wt_clean).map(|p| normalize(&p)),
-            Some(normalize(&main_repo))
-        );
+        let expected_main = fs::canonicalize(&main_repo).unwrap_or_else(|_| main_repo.clone());
+        let actual_main = parse_worktree_gitfile(&wt_clean)
+            .map(|p| fs::canonicalize(&p).unwrap_or(p))
+            .map(|p| normalize(&p));
+        assert_eq!(actual_main, Some(normalize(&expected_main)));
         assert!(parse_worktree_gitfile(&main_repo).is_none());
 
         let config = cfg();

@@ -175,7 +175,8 @@ pub fn parse_lxss_reg_output(output: &str) -> Vec<(String, PathBuf)> {
         if let Some(val) = extract_reg_sz(line, "DistributionName") {
             current_name = Some(val.to_string());
         } else if let Some(val) = extract_reg_sz(line, "BasePath") {
-            current_base = Some(display_path(Path::new(val)));
+            let cleaned = val.strip_prefix(r"\\?\").unwrap_or(val);
+            current_base = Some(display_path(Path::new(cleaned)));
         }
     }
     flush(&mut current_name, &mut current_base, &mut results);
