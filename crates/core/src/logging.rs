@@ -9,8 +9,8 @@ static INIT: Once = Once::new();
 /// code, never a file path, never telemetry payloads, never secrets.
 pub fn init_logging(cfg: &Config) -> Result<()> {
     INIT.call_once(|| {
-        let filter = EnvFilter::try_new(cfg.log_level.clone())
-            .unwrap_or_else(|_| EnvFilter::new("info"));
+        let filter =
+            EnvFilter::try_new(cfg.log_level.clone()).unwrap_or_else(|_| EnvFilter::new("info"));
         // Logs must never pollute stdout: `devclean scan --json` is piped into
         // other tools, so diagnostics go to stderr only.
         let builder = tracing_subscriber::fmt()

@@ -244,7 +244,10 @@ impl AppService {
     pub fn check_disk_sentinel(&self) -> Option<SentinelAlert> {
         let settings = self.sentinel_settings();
         let drives = crate::migrate::list_drives();
-        let sys = drives.iter().find(|d| d.is_system).or_else(|| drives.first())?;
+        let sys = drives
+            .iter()
+            .find(|d| d.is_system)
+            .or_else(|| drives.first())?;
         Some(evaluate_sentinel_alert(sys, settings.threshold_gb))
     }
 
@@ -275,7 +278,9 @@ impl AppService {
             report.candidates.append(&mut artifacts);
             report.warnings.append(&mut warnings);
             report.candidates.sort_by(|a, b| {
-                a.level.cmp(&b.level).then(b.size_physical.cmp(&a.size_physical))
+                a.level
+                    .cmp(&b.level)
+                    .then(b.size_physical.cmp(&a.size_physical))
             });
             report.totals.candidate_count = report.candidates.len();
             report.totals.size_logical = report.candidates.iter().map(|c| c.size_logical).sum();
@@ -380,7 +385,10 @@ impl AppService {
         crate::migrate::detect_interrupted_migrations(&self.cfg)
     }
 
-    pub fn recover_migration(&self, migration_id: &str) -> Result<crate::migrate::MigrationManifest> {
+    pub fn recover_migration(
+        &self,
+        migration_id: &str,
+    ) -> Result<crate::migrate::MigrationManifest> {
         crate::migrate::recover_interrupted_migration(&self.cfg, migration_id)
     }
 
@@ -415,9 +423,9 @@ impl AppService {
         let target_dir = if path.is_dir() {
             path
         } else {
-            path.parent()
-                .map(Path::to_path_buf)
-                .ok_or_else(|| DevcleanError::UnsafeOperation("parent directory not found".into()))?
+            path.parent().map(Path::to_path_buf).ok_or_else(|| {
+                DevcleanError::UnsafeOperation("parent directory not found".into())
+            })?
         };
         let shown = platform::display_path(&target_dir);
         platform::open_in_file_manager(&shown)
@@ -432,11 +440,16 @@ impl AppService {
     }
 
     fn excluded_snapshot(&self) -> Vec<PathBuf> {
-        self.excluded.lock().unwrap_or_else(|e| e.into_inner()).clone()
+        self.excluded
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .clone()
     }
 
     fn rules_snapshot(&self) -> RuleRegistry {
-        RuleRegistry { package: self.rules() }
+        RuleRegistry {
+            package: self.rules(),
+        }
     }
 
     pub fn prepare(&self, ids: &[String]) -> Result<ConfirmationRequest> {
@@ -552,7 +565,11 @@ impl AppService {
         progress: &ProgressFn,
         cancel: &AtomicBool,
     ) -> Result<ProjectScanResult> {
-        let retained = self.retained.lock().unwrap_or_else(|e| e.into_inner()).clone();
+        let retained = self
+            .retained
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .clone();
         let excluded = self.excluded_snapshot();
         let result = ProjectService::new(&self.cfg)
             .with_threshold(self.project_threshold_days)
@@ -563,11 +580,8 @@ impl AppService {
         *self
             .known_project_paths
             .lock()
-            .unwrap_or_else(|e| e.into_inner()) = result
-            .projects
-            .iter()
-            .map(|p| p.path.clone())
-            .collect();
+            .unwrap_or_else(|e| e.into_inner()) =
+            result.projects.iter().map(|p| p.path.clone()).collect();
         Ok(result)
     }
 
@@ -720,9 +734,7 @@ pub fn evaluate_sentinel_alert(
 /// that literally appeared in the last discovery result are permitted.
 fn is_known_project_path(raw: &str, allowed: &[PathBuf]) -> bool {
     let normalized = projects::normalize(Path::new(raw));
-    allowed
-        .iter()
-        .any(|p| projects::normalize(p) == normalized)
+    allowed.iter().any(|p| projects::normalize(p) == normalized)
 }
 
 /// Default project roots on a Windows developer machine.
@@ -732,8 +744,19 @@ fn is_known_project_path(raw: &str, allowed: &[PathBuf]) -> bool {
 /// walk. Users can replace this list in 「规则与设置」.
 pub fn default_project_roots() -> Vec<PathBuf> {
     const HOME_NAMES: &[&str] = &[
-        "Developer", "source", "Projects", "projects", "dev", "workspace",
-        "code", "Code", "repos", "WorkBuddy", "src", "git", "work",
+        "Developer",
+        "source",
+        "Projects",
+        "projects",
+        "dev",
+        "workspace",
+        "code",
+        "Code",
+        "repos",
+        "WorkBuddy",
+        "src",
+        "git",
+        "work",
     ];
     let mut out: Vec<PathBuf> = Vec::new();
 
@@ -748,8 +771,16 @@ pub fn default_project_roots() -> Vec<PathBuf> {
     #[cfg(windows)]
     {
         const DRIVE_NAMES: &[&str] = &[
-            "repos", "source", "src", "Projects", "projects", "dev", "workspace",
-            "code", "work", "git",
+            "repos",
+            "source",
+            "src",
+            "Projects",
+            "projects",
+            "dev",
+            "workspace",
+            "code",
+            "work",
+            "git",
         ];
         // Fixed drives only; `is_dir()` on a missing/network drive is cheap and
         // returns false. Bounded to 60 roots as a final guard.

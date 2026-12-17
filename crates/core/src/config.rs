@@ -148,9 +148,9 @@ fn env_bool(key: &str, default: bool) -> Result<bool> {
 fn env_u32(key: &str, default: u32) -> Result<u32> {
     match env_nonempty(key) {
         None => Ok(default),
-        Some(v) => v.parse::<u32>().map_err(|_| {
-            DevcleanError::Config(format!("{key} must be a non-negative integer"))
-        }),
+        Some(v) => v
+            .parse::<u32>()
+            .map_err(|_| DevcleanError::Config(format!("{key} must be a non-negative integer"))),
     }
 }
 

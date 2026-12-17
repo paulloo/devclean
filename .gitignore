@@ -4,6 +4,7 @@
 .env.local
 *.log
 apps/desktop/gen/
+apps/desktop/binaries/
 .DS_Store
 Thumbs.db
 video

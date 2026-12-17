@@ -116,7 +116,11 @@ pub fn sign_license(payload: &LicensePayload, secret_hex: &str) -> Result<String
     let signing = SigningKey::from_bytes(&secret_arr);
     let json = serde_json::to_vec(payload)?;
     let sig = signing.sign(&json);
-    Ok(format!("DEVCLEAN-{}.{}", hex::encode(json), hex::encode(sig.to_bytes())))
+    Ok(format!(
+        "DEVCLEAN-{}.{}",
+        hex::encode(json),
+        hex::encode(sig.to_bytes())
+    ))
 }
 
 /// Verify an offline license key string against an Ed25519 public key (32-byte hex).
@@ -129,10 +133,10 @@ pub fn verify_license_key(key: &str, pubkey_hex: &str) -> Result<LicenseStatus> 
         .split_once('.')
         .ok_or_else(|| DevcleanError::Config("授权码缺少签名段".into()))?;
 
-    let payload_bytes = hex::decode(payload_hex)
-        .map_err(|_| DevcleanError::Config("授权码载荷解码失败".into()))?;
-    let sig_bytes = hex::decode(sig_hex)
-        .map_err(|_| DevcleanError::Config("授权码签名解码失败".into()))?;
+    let payload_bytes =
+        hex::decode(payload_hex).map_err(|_| DevcleanError::Config("授权码载荷解码失败".into()))?;
+    let sig_bytes =
+        hex::decode(sig_hex).map_err(|_| DevcleanError::Config("授权码签名解码失败".into()))?;
     let sig_arr: [u8; 64] = sig_bytes
         .try_into()
         .map_err(|_| DevcleanError::Config("Ed25519 签名长度无效".into()))?;

@@ -598,7 +598,10 @@ pub fn list_drives() -> Vec<DriveInfo> {
         if !out.status.success() {
             return Vec::new();
         }
-        parse_df_pk_output(&String::from_utf8_lossy(&out.stdout), cfg!(target_os = "macos"))
+        parse_df_pk_output(
+            &String::from_utf8_lossy(&out.stdout),
+            cfg!(target_os = "macos"),
+        )
     }
 }
 
@@ -905,14 +908,7 @@ pub fn migrate_asset(
     }
 
     execute_transactional_migration(
-        cfg,
-        spec.id,
-        spec.name,
-        &source,
-        &target,
-        size_bytes,
-        file_count,
-        progress,
+        cfg, spec.id, spec.name, &source, &target, size_bytes, file_count, progress,
     )
 }
 
@@ -952,7 +948,13 @@ pub fn migrate_custom_dir(
         .unwrap_or("custom");
     let sanitized: String = folder_name
         .chars()
-        .map(|c| if c.is_ascii_alphanumeric() || c == '-' || c == '_' { c } else { '_' })
+        .map(|c| {
+            if c.is_ascii_alphanumeric() || c == '-' || c == '_' {
+                c
+            } else {
+                '_'
+            }
+        })
         .collect();
     let short_tag = &Uuid::new_v4().to_string()[..6];
     let asset_id = format!("custom_{sanitized}_{short_tag}");
@@ -1044,9 +1046,12 @@ pub fn recover_interrupted_migration(
 }
 
 fn is_forbidden_custom_source(path: &Path) -> bool {
-    let norm = path.to_string_lossy().replace('/', "\\").to_ascii_lowercase();
+    let norm = path
+        .to_string_lossy()
+        .replace('/', "\\")
+        .to_ascii_lowercase();
     let trimmed = norm.trim_end_matches('\\');
-    if trimmed.len() <= 2 || trimmed == "" || trimmed == "/" {
+    if trimmed.len() <= 2 || trimmed.is_empty() || trimmed == "/" {
         return true;
     }
     const FORBIDDEN_EXACT: [&str; 10] = [
@@ -1061,7 +1066,7 @@ fn is_forbidden_custom_source(path: &Path) -> bool {
         "\\bin",
         "\\var",
     ];
-    if FORBIDDEN_EXACT.iter().any(|f| trimmed == *f) {
+    if FORBIDDEN_EXACT.contains(&trimmed) {
         return true;
     }
     trimmed
@@ -1447,7 +1452,10 @@ fn measure_dir(root: &Path) -> (u64, u64) {
     let (sub_bytes, sub_files) = top_dirs
         .into_par_iter()
         .map(|dir| measure_dir_serial(&dir))
-        .reduce(|| (0, 0), |a, b| (a.0.saturating_add(b.0), a.1.saturating_add(b.1)));
+        .reduce(
+            || (0, 0),
+            |a, b| (a.0.saturating_add(b.0), a.1.saturating_add(b.1)),
+        );
 
     (
         top_bytes.saturating_add(sub_bytes),
@@ -1516,7 +1524,10 @@ fn copy_dir_recursive(
                 progress,
             )?;
         } else if meta.is_file() {
-            let copied = fs::copy(platform::long_path(&src_path), platform::long_path(&dst_path))?;
+            let copied = fs::copy(
+                platform::long_path(&src_path),
+                platform::long_path(&dst_path),
+            )?;
             *files_done = files_done.saturating_add(1);
             *bytes_done = bytes_done.saturating_add(copied);
             if *files_done % 32 == 0 || *files_done == files_total {
@@ -1725,14 +1736,14 @@ mod tests {
         fs::create_dir_all(&src).unwrap();
         fs::write(src.join("a.txt"), b"hello").unwrap();
 
-        let manifest = execute_transactional_migration(
-            &cfg, "a", "A", &src, &dst, 5, 1, None,
-        )
-        .unwrap();
+        let manifest =
+            execute_transactional_migration(&cfg, "a", "A", &src, &dst, 5, 1, None).unwrap();
 
         // Tamper manifest on disk
         let path = cfg.migrations_dir().join(format!("{}.json", manifest.id));
-        let tampered = fs::read_to_string(&path).unwrap().replace("Migrated", "Migrated ");
+        let tampered = fs::read_to_string(&path)
+            .unwrap()
+            .replace("Migrated", "Migrated ");
         fs::write(&path, tampered).unwrap();
 
         let err = rollback_migration(&cfg, &manifest.id, None).unwrap_err();
@@ -1773,7 +1784,9 @@ devfs                  200       200         0   100%   /dev
         assert!(is_forbidden_custom_source(Path::new(r"C:\")));
         assert!(is_forbidden_custom_source(Path::new(r"C:\Windows")));
         assert!(is_forbidden_custom_source(Path::new(r"C:\repos\app\.git")));
-        assert!(!is_forbidden_custom_source(Path::new(r"C:\Users\dev\ComfyUI\models")));
+        assert!(!is_forbidden_custom_source(Path::new(
+            r"C:\Users\dev\ComfyUI\models"
+        )));
     }
 
     #[test]
@@ -1808,7 +1821,10 @@ devfs                  200       200         0   100%   /dev
         assert_eq!(detect_interrupted_migrations(&cfg).len(), 1);
         let recovered = recover_interrupted_migration(&cfg, mid).unwrap();
         assert_eq!(recovered.state, "Recovered");
-        assert_eq!(fs::read(src.join("model.gguf")).unwrap(), b"precious-weights");
+        assert_eq!(
+            fs::read(src.join("model.gguf")).unwrap(),
+            b"precious-weights"
+        );
         assert!(!dst.exists());
     }
 

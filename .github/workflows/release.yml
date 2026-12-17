@@ -28,6 +28,11 @@ jobs:
         run: cargo test --workspace
       - name: Build release CLI binary
         run: cargo build --release -p devclean-cli
+      - name: Stage CLI sidecar for desktop bundle
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path apps/desktop/binaries | Out-Null
+          Copy-Item target/release/devclean.exe apps/desktop/binaries/devclean-x86_64-pc-windows-msvc.exe
       - name: Install Tauri CLI
         run: cargo install tauri-cli --version "^2" --locked
       - name: Build Windows MSI & NSIS installers
@@ -43,6 +48,7 @@ jobs:
           $portableDir = "dist-win-portable"
           New-Item -ItemType Directory -Force -Path $portableDir | Out-Null
           Copy-Item target/release/devclean-app.exe "$portableDir/DevClean.exe"
+          Copy-Item target/release/devclean.exe "$portableDir/devclean.exe"
           Copy-Item README.md "$portableDir/README.md"
           Compress-Archive -Path "$portableDir/*" -DestinationPath dist-win/DevClean-windows-x64-portable.zip -Force
       - uses: actions/upload-artifact@v4
@@ -72,7 +78,9 @@ jobs:
         run: |
           cargo build --release -p devclean-cli --target aarch64-apple-darwin
           cargo build --release -p devclean-cli --target x86_64-apple-darwin
-          mkdir -p dist-mac
+          mkdir -p dist-mac apps/desktop/binaries
+          cp target/aarch64-apple-darwin/release/devclean apps/desktop/binaries/devclean-aarch64-apple-darwin
+          cp target/x86_64-apple-darwin/release/devclean apps/desktop/binaries/devclean-x86_64-apple-darwin
           lipo -create \
             target/aarch64-apple-darwin/release/devclean \
             target/x86_64-apple-darwin/release/devclean \
@@ -112,6 +120,10 @@ jobs:
         run: cargo test --workspace
       - name: Build release CLI binary
         run: cargo build --release -p devclean-cli
+      - name: Stage CLI sidecar for desktop bundle
+        run: |
+          mkdir -p apps/desktop/binaries
+          cp target/release/devclean apps/desktop/binaries/devclean-x86_64-unknown-linux-gnu
       - name: Install Tauri CLI
         run: cargo install tauri-cli --version "^2" --locked
       - name: Build Linux AppImage

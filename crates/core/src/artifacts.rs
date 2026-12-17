@@ -331,7 +331,8 @@ mod tests {
         let root = tmp.path().join("repos");
         fs::create_dir_all(root.join("with-manifest").join("node_modules")).unwrap();
         fs::write(root.join("with-manifest").join("package.json"), b"{}").unwrap();
-        let mut f = fs::File::create(root.join("with-manifest").join("node_modules").join("a.js")).unwrap();
+        let mut f =
+            fs::File::create(root.join("with-manifest").join("node_modules").join("a.js")).unwrap();
         f.write_all(b"console.log(1)").unwrap();
         drop(f);
         fs::create_dir_all(root.join("no-manifest").join("node_modules")).unwrap();

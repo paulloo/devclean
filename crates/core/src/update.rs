@@ -96,7 +96,14 @@ pub fn check_update(cfg: &Config, registry: &RuleRegistry) -> Result<UpdateStatu
 
     let dest = cfg.rules_dir().join("incoming.json");
     let status = curl()
-        .args(["--silent", "--show-error", "--fail", "--location", "--max-time", "8"])
+        .args([
+            "--silent",
+            "--show-error",
+            "--fail",
+            "--location",
+            "--max-time",
+            "8",
+        ])
         .arg("--output")
         .arg(&dest)
         .arg(&url)

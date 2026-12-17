@@ -64,13 +64,23 @@ pub fn process_names(tool: &str) -> &'static [&'static str] {
         "ChatGPT" => &["ChatGPT.exe"],
         "Visual Studio" => &["devenv.exe"],
         "Xcode" => &["Xcode"],
-        "JetBrains" => &["idea64.exe", "pycharm64.exe", "goland64.exe", "webstorm64.exe"],
+        "JetBrains" => &[
+            "idea64.exe",
+            "pycharm64.exe",
+            "goland64.exe",
+            "webstorm64.exe",
+        ],
         _ => &[],
     }
 }
 
 const ELECTRON_CACHE_DIRS: [&str; 6] = [
-    "Cache", "Code Cache", "GPUCache", "logs", "Crashpad", "CachedData",
+    "Cache",
+    "Code Cache",
+    "GPUCache",
+    "logs",
+    "Crashpad",
+    "CachedData",
 ];
 
 /// Electron-based desktop clients. Only their rebuildable cache subdirectories
@@ -82,7 +92,11 @@ const ELECTRON_APPS: [(&str, &str, &str); 8] = [
     ("windsurf", "Windsurf", r"%APPDATA%\Windsurf"),
     ("trae", "Trae", r"%APPDATA%\Trae"),
     ("opencode", "OpenCode", r"%LOCALAPPDATA%\OpenCode"),
-    ("vscode-insiders", "VS Code Insiders", r"%APPDATA%\Code - Insiders"),
+    (
+        "vscode-insiders",
+        "VS Code Insiders",
+        r"%APPDATA%\Code - Insiders",
+    ),
     ("vscodium", "VSCodium", r"%APPDATA%\VSCodium"),
 ];
 
@@ -107,7 +121,8 @@ pub fn builtin_rules() -> Vec<Rule> {
 /// the tool's own command and environment first. A path that does not exist
 /// never produces a candidate.
 pub fn windows_rules() -> Vec<Rule> {
-    let mut rules = vec![
+    let mut rules =
+        vec![
         rule(
             "npm.cache", "npm", Level::L1,
             &["npm"], &["npm_config_cache"],
@@ -470,8 +485,11 @@ pub fn windows_rules() -> Vec<Rule> {
     }
 
     let mut cursor = rule(
-        "cursor.caches", "Cursor", Level::L1,
-        &[], &[],
+        "cursor.caches",
+        "Cursor",
+        Level::L1,
+        &[],
+        &[],
         &[
             r"%APPDATA%\Cursor\Cache",
             r"%APPDATA%\Cursor\Code Cache",
@@ -487,8 +505,11 @@ pub fn windows_rules() -> Vec<Rule> {
 
     // ---- Hard-protected L3 entries -------------------------------------
     let mut vscode_config = rule(
-        "vscode.user-config", "VS Code", Level::L3,
-        &[], &[],
+        "vscode.user-config",
+        "VS Code",
+        Level::L3,
+        &[],
+        &[],
         &[
             r"%APPDATA%\Code\User\settings.json",
             r"%APPDATA%\Code\User\keybindings.json",
@@ -503,8 +524,11 @@ pub fn windows_rules() -> Vec<Rule> {
     rules.push(vscode_config);
 
     let mut ai_sessions = rule(
-        "ai.session-data", "AI clients", Level::L3,
-        &[], &[],
+        "ai.session-data",
+        "AI clients",
+        Level::L3,
+        &[],
+        &[],
         &[],
         "AI 客户端的会话历史、凭据与 Local Storage / IndexedDB 为硬保护项",
         "按目录组件名全局保护，不受规则包修改影响",
@@ -514,8 +538,11 @@ pub fn windows_rules() -> Vec<Rule> {
     rules.push(ai_sessions);
 
     let mut ai_agent_assets = rule(
-        "ai.agent-assets", "AI Agents", Level::L3,
-        &[], &[],
+        "ai.agent-assets",
+        "AI Agents",
+        Level::L3,
+        &[],
+        &[],
         &[],
         "AI Agent 的 Skills、CLAUDE.md / AGENTS.md、mcp.json、Memory 与会话记录为硬保护项",
         "按组件名代码级永久保护，永不进入可清理列表",
@@ -527,180 +554,261 @@ pub fn windows_rules() -> Vec<Rule> {
     rules
 }
 
-
 /// macOS baselines covering Apple developer stacks (Xcode, CoreSimulator,
 /// Homebrew, CocoaPods, SwiftPM), common language caches, and AI Agents / local models.
 pub fn macos_rules() -> Vec<Rule> {
     let mut rules = vec![
         rule(
-            "xcode.derived-data", "Xcode", Level::L2,
-            &[], &[],
+            "xcode.derived-data",
+            "Xcode",
+            Level::L2,
+            &[],
+            &[],
             &["~/Library/Developer/Xcode/DerivedData"],
             "Xcode 编译中间产物与索引缓存（常为 10–50GB 大户）",
             "下次 Xcode 打开工程会重新编译与建索引；源码与签名证书不受影响",
         ),
         rule(
-            "xcode.simulator-caches", "Xcode", Level::L1,
-            &[], &[],
+            "xcode.simulator-caches",
+            "Xcode",
+            Level::L1,
+            &[],
+            &[],
             &["~/Library/Developer/CoreSimulator/Caches"],
             "iOS 模拟器运行时与 DYLD 缓存",
             "下次启动模拟器自动重建；模拟器内应用数据不受影响",
         ),
         rule(
-            "xcode.device-support", "Xcode", Level::L2,
-            &[], &[],
+            "xcode.device-support",
+            "Xcode",
+            Level::L2,
+            &[],
+            &[],
             &["~/Library/Developer/Xcode/iOS DeviceSupport"],
             "历史真机调试符号文件（旧 iOS 版本不再连接时可清理）",
             "再次连接对应 iOS 版本真机时会自动重新提取符号；不影响项目代码",
         ),
         rule(
-            "homebrew.cache", "Homebrew", Level::L1,
-            &["brew"], &["HOMEBREW_CACHE"],
+            "homebrew.cache",
+            "Homebrew",
+            Level::L1,
+            &["brew"],
+            &["HOMEBREW_CACHE"],
             &["~/Library/Caches/Homebrew"],
             "Homebrew 下载的源码包与 bottle 缓存",
             "已安装软件包不受影响；重新安装旧版本时需重新下载",
         ),
         rule(
-            "cocoapods.cache", "CocoaPods", Level::L1,
-            &[], &[],
+            "cocoapods.cache",
+            "CocoaPods",
+            Level::L1,
+            &[],
+            &[],
             &["~/Library/Caches/CocoaPods"],
             "CocoaPods 本地 pod 缓存",
             "下次 pod install 需重新下载；已装好的工程不受影响",
         ),
         rule(
-            "swiftpm.cache", "SwiftPM", Level::L1,
-            &[], &[],
+            "swiftpm.cache",
+            "SwiftPM",
+            Level::L1,
+            &[],
+            &[],
             &["~/Library/Caches/org.swift.swiftpm"],
             "Swift Package Manager 下载缓存",
             "下次 swift package resolve 需重新拉取依赖",
         ),
         rule(
-            "npm.cache", "npm", Level::L1,
-            &["npm"], &["npm_config_cache"],
+            "npm.cache",
+            "npm",
+            Level::L1,
+            &["npm"],
+            &["npm_config_cache"],
             &["~/.npm/_cacache"],
             "npm 官方内容寻址缓存",
             "下次 npm install 会重新下载依赖；已装好的项目不受影响",
         ),
         rule(
-            "mcp.npx-cache", "MCP / npx", Level::L1,
-            &[], &[],
+            "mcp.npx-cache",
+            "MCP / npx",
+            Level::L1,
+            &[],
+            &[],
             &["~/.npm/_npx"],
             "npx 与 MCP Server 临时拉取的运行包缓存",
             "下次启动基于 npx 的 MCP Server 会按需重新下载；配置不受影响",
         ),
         with_env_suffix(
             rule(
-                "pnpm.store", "pnpm", Level::L1,
-                &["pnpm"], &[],
+                "pnpm.store",
+                "pnpm",
+                Level::L1,
+                &["pnpm"],
+                &[],
                 &["~/Library/pnpm/store"],
                 "pnpm 内容寻址存储",
                 "已安装项目的硬链接会失效，需重新 pnpm install；不会删除项目源码",
             ),
-            "PNPM_HOME", "store",
+            "PNPM_HOME",
+            "store",
         ),
         rule(
-            "yarn.cache", "yarn", Level::L1,
-            &["yarn"], &["YARN_CACHE_FOLDER"],
+            "yarn.cache",
+            "yarn",
+            Level::L1,
+            &["yarn"],
+            &["YARN_CACHE_FOLDER"],
             &["~/Library/Caches/Yarn"],
             "Yarn 全局包缓存",
             "下次 yarn install 需重新下载",
         ),
         with_env_suffix(
             rule(
-                "bun.cache", "bun", Level::L1,
-                &["bun"], &[],
+                "bun.cache",
+                "bun",
+                Level::L1,
+                &["bun"],
+                &[],
                 &["~/.bun/install/cache"],
                 "Bun 全局安装缓存",
                 "下次 bun install 需重新下载",
             ),
-            "BUN_INSTALL", "install/cache",
+            "BUN_INSTALL",
+            "install/cache",
         ),
         with_env_suffix(
             rule(
-                "cargo.registry-cache", "cargo", Level::L1,
-                &[], &[],
+                "cargo.registry-cache",
+                "cargo",
+                Level::L1,
+                &[],
+                &[],
                 &["~/.cargo/registry/cache"],
                 "Cargo crate 压缩包缓存",
                 "下次 cargo build 会重新下载 crate 压缩包",
             ),
-            "CARGO_HOME", "registry/cache",
+            "CARGO_HOME",
+            "registry/cache",
         ),
         rule(
-            "go.build-cache", "go", Level::L1,
-            &["go-cache"], &["GOCACHE"],
+            "go.build-cache",
+            "go",
+            Level::L1,
+            &["go-cache"],
+            &["GOCACHE"],
             &["~/Library/Caches/go-build"],
             "Go 构建缓存",
             "首次 go build 会重新生成缓存",
         ),
         rule(
-            "pip.cache", "pip", Level::L1,
-            &["pip"], &["PIP_CACHE_DIR"],
+            "pip.cache",
+            "pip",
+            Level::L1,
+            &["pip"],
+            &["PIP_CACHE_DIR"],
             &["~/Library/Caches/pip"],
             "pip HTTP 与 wheel 缓存",
             "下次 pip install 需重新下载 wheel",
         ),
         rule(
-            "uv.cache", "uv", Level::L1,
-            &["uv"], &["UV_CACHE_DIR"],
+            "uv.cache",
+            "uv",
+            Level::L1,
+            &["uv"],
+            &["UV_CACHE_DIR"],
             &["~/Library/Caches/uv"],
             "uv Python 包缓存",
             "下次 uv sync 需重新下载；虚拟环境不受影响",
         ),
         rule(
-            "conda.pkgs", "Conda", Level::L2,
-            &[], &["CONDA_PKGS_DIRS"],
-            &["~/.conda/pkgs", "~/miniconda3/pkgs", "~/anaconda3/pkgs", "/opt/homebrew/Caskroom/miniconda/base/pkgs"],
+            "conda.pkgs",
+            "Conda",
+            Level::L2,
+            &[],
+            &["CONDA_PKGS_DIRS"],
+            &[
+                "~/.conda/pkgs",
+                "~/miniconda3/pkgs",
+                "~/anaconda3/pkgs",
+                "/opt/homebrew/Caskroom/miniconda/base/pkgs",
+            ],
             "Conda / Mamba 包缓存",
             "已创建的环境不受影响；新建环境需重新下载包",
         ),
         rule(
-            "claude-code.caches", "Claude Code", Level::L1,
-            &[], &[],
-            &["~/.claude/debug", "~/.claude/shell-snapshots", "~/.claude/statsig"],
+            "claude-code.caches",
+            "Claude Code",
+            Level::L1,
+            &[],
+            &[],
+            &[
+                "~/.claude/debug",
+                "~/.claude/shell-snapshots",
+                "~/.claude/statsig",
+            ],
             "Claude Code 调试日志与临时 Shell 快照（不含会话与 Skills）",
             "重启 Claude Code 自动重建；会话、CLAUDE.md 与 skills 受 L3 保护",
         ),
         rule(
-            "codex.logs", "Codex CLI", Level::L1,
-            &[], &[],
+            "codex.logs",
+            "Codex CLI",
+            Level::L1,
+            &[],
+            &[],
             &["~/.codex/log", "~/.codex/tmp"],
             "Codex CLI 运行日志与临时文件",
             "重启自动重建；登录态、配置与会话均保留",
         ),
         rule(
-            "gemini-cli.tmp", "Gemini CLI", Level::L1,
-            &[], &[],
+            "gemini-cli.tmp",
+            "Gemini CLI",
+            Level::L1,
+            &[],
+            &[],
             &["~/.gemini/tmp"],
             "Gemini CLI 临时运行文件",
             "下次运行自动重建；skills 与凭据受 L3 保护",
         ),
         with_env_suffix(
             rule(
-                "huggingface.hub", "Hugging Face", Level::L2,
-                &[], &["HUGGINGFACE_HUB_CACHE"],
+                "huggingface.hub",
+                "Hugging Face",
+                Level::L2,
+                &[],
+                &["HUGGINGFACE_HUB_CACHE"],
                 &["~/.cache/huggingface/hub"],
                 "Hugging Face Hub 本地模型权重缓存",
                 "下次加载对应模型需重新下载权重；代码不受影响",
             ),
-            "HF_HOME", "hub",
+            "HF_HOME",
+            "hub",
         ),
         rule(
-            "modelscope.cache", "ModelScope", Level::L2,
-            &[], &["MODELSCOPE_CACHE"],
+            "modelscope.cache",
+            "ModelScope",
+            Level::L2,
+            &[],
+            &["MODELSCOPE_CACHE"],
             &["~/.cache/modelscope/hub"],
             "魔搭 ModelScope 本地模型权重缓存",
             "下次加载模型需重新下载权重",
         ),
         rule(
-            "torch.cache", "PyTorch", Level::L2,
-            &[], &["TORCH_HOME"],
+            "torch.cache",
+            "PyTorch",
+            Level::L2,
+            &[],
+            &["TORCH_HOME"],
             &["~/.cache/torch"],
             "PyTorch 预训练模型与 Hub 缓存",
             "下次加载预训练权重会重新下载",
         ),
         rule(
-            "whisper.cache", "Whisper / Tiktoken", Level::L2,
-            &[], &[],
+            "whisper.cache",
+            "Whisper / Tiktoken",
+            Level::L2,
+            &[],
+            &[],
             &["~/.cache/whisper", "~/.cache/tiktoken"],
             "Whisper 语音模型与 Tiktoken 分词词表缓存",
             "下次调用需重新下载模型或词表",
@@ -711,8 +819,16 @@ pub fn macos_rules() -> Vec<Rule> {
         ("vscode", "VS Code", "~/Library/Application Support/Code"),
         ("cursor", "Cursor", "~/Library/Application Support/Cursor"),
         ("claude", "Claude", "~/Library/Application Support/Claude"),
-        ("chatgpt", "ChatGPT", "~/Library/Application Support/ChatGPT"),
-        ("windsurf", "Windsurf", "~/Library/Application Support/Windsurf"),
+        (
+            "chatgpt",
+            "ChatGPT",
+            "~/Library/Application Support/ChatGPT",
+        ),
+        (
+            "windsurf",
+            "Windsurf",
+            "~/Library/Application Support/Windsurf",
+        ),
         ("trae", "Trae", "~/Library/Application Support/Trae"),
     ];
     for (id, tool, base) in MACOS_ELECTRON {
@@ -734,8 +850,11 @@ pub fn macos_rules() -> Vec<Rule> {
     }
 
     let mut vscode_config = rule(
-        "vscode.user-config", "VS Code", Level::L3,
-        &[], &[],
+        "vscode.user-config",
+        "VS Code",
+        Level::L3,
+        &[],
+        &[],
         &[
             "~/Library/Application Support/Code/User/settings.json",
             "~/Library/Application Support/Code/User/keybindings.json",
@@ -750,8 +869,11 @@ pub fn macos_rules() -> Vec<Rule> {
     rules.push(vscode_config);
 
     let mut ai_sessions = rule(
-        "ai.session-data", "AI clients", Level::L3,
-        &[], &[],
+        "ai.session-data",
+        "AI clients",
+        Level::L3,
+        &[],
+        &[],
         &[],
         "AI 客户端的会话历史、凭据与 Local Storage / IndexedDB 为硬保护项",
         "按目录组件名全局保护，不受规则包修改影响",
@@ -761,8 +883,11 @@ pub fn macos_rules() -> Vec<Rule> {
     rules.push(ai_sessions);
 
     let mut ai_agent_assets = rule(
-        "ai.agent-assets", "AI Agents", Level::L3,
-        &[], &[],
+        "ai.agent-assets",
+        "AI Agents",
+        Level::L3,
+        &[],
+        &[],
         &[],
         "AI Agent 的 Skills、CLAUDE.md / AGENTS.md、mcp.json、Memory 与会话记录为硬保护项",
         "按组件名代码级永久保护，永不进入可清理列表",
@@ -779,118 +904,171 @@ pub fn macos_rules() -> Vec<Rule> {
 pub fn linux_rules() -> Vec<Rule> {
     let mut rules = vec![
         rule(
-            "npm.cache", "npm", Level::L1,
-            &["npm"], &["npm_config_cache"],
+            "npm.cache",
+            "npm",
+            Level::L1,
+            &["npm"],
+            &["npm_config_cache"],
             &["~/.npm"],
             "npm 官方内容寻址缓存，损坏可自愈",
             "下次 npm install 会重新下载依赖；已安装项目不受影响",
         ),
         with_env_suffix(
             rule(
-                "pnpm.store", "pnpm", Level::L1,
-                &["pnpm"], &[],
+                "pnpm.store",
+                "pnpm",
+                Level::L1,
+                &["pnpm"],
+                &[],
                 &["~/.local/share/pnpm/store", "~/.pnpm-store"],
                 "pnpm 全局内容寻址仓库",
                 "已安装项目的硬链接会失效，需重新 pnpm install",
             ),
-            "PNPM_HOME", "store",
+            "PNPM_HOME",
+            "store",
         ),
         rule(
-            "yarn.cache", "yarn", Level::L1,
-            &["yarn"], &["YARN_CACHE_FOLDER"],
+            "yarn.cache",
+            "yarn",
+            Level::L1,
+            &["yarn"],
+            &["YARN_CACHE_FOLDER"],
             &["~/.cache/yarn"],
             "Yarn 全局包缓存",
             "下次 yarn install 需重新下载",
         ),
         with_env_suffix(
             rule(
-                "bun.cache", "bun", Level::L1,
-                &["bun"], &[],
+                "bun.cache",
+                "bun",
+                Level::L1,
+                &["bun"],
+                &[],
                 &["~/.bun/install/cache"],
                 "Bun 全局安装缓存",
                 "下次 bun install 需重新下载",
             ),
-            "BUN_INSTALL", "install/cache",
+            "BUN_INSTALL",
+            "install/cache",
         ),
         with_env_suffix(
             rule(
-                "cargo.registry-cache", "cargo", Level::L1,
-                &[], &[],
+                "cargo.registry-cache",
+                "cargo",
+                Level::L1,
+                &[],
+                &[],
                 &["~/.cargo/registry/cache"],
                 "Cargo crate 压缩包缓存",
                 "下次 cargo build 会重新下载 crate 压缩包",
             ),
-            "CARGO_HOME", "registry/cache",
+            "CARGO_HOME",
+            "registry/cache",
         ),
         rule(
-            "go.build-cache", "go", Level::L1,
-            &["go-cache"], &["GOCACHE"],
+            "go.build-cache",
+            "go",
+            Level::L1,
+            &["go-cache"],
+            &["GOCACHE"],
             &["~/.cache/go-build"],
             "Go 构建缓存",
             "首次 go build 会重新生成缓存",
         ),
         rule(
-            "pip.cache", "pip", Level::L1,
-            &["pip"], &["PIP_CACHE_DIR"],
+            "pip.cache",
+            "pip",
+            Level::L1,
+            &["pip"],
+            &["PIP_CACHE_DIR"],
             &["~/.cache/pip"],
             "pip HTTP 与 wheel 缓存",
             "下次 pip install 需重新下载 wheel",
         ),
         rule(
-            "uv.cache", "uv", Level::L1,
-            &["uv"], &["UV_CACHE_DIR"],
+            "uv.cache",
+            "uv",
+            Level::L1,
+            &["uv"],
+            &["UV_CACHE_DIR"],
             &["~/.cache/uv"],
             "uv Python 包缓存",
             "下次 uv sync 需重新下载；虚拟环境不受影响",
         ),
         rule(
-            "conda.pkgs", "Conda", Level::L2,
-            &[], &["CONDA_PKGS_DIRS"],
+            "conda.pkgs",
+            "Conda",
+            Level::L2,
+            &[],
+            &["CONDA_PKGS_DIRS"],
             &["~/.conda/pkgs", "~/miniconda3/pkgs", "~/anaconda3/pkgs"],
             "Conda / Mamba 包缓存",
             "已创建的环境不受影响；新建环境需重新下载包",
         ),
         rule(
-            "claude-code.caches", "Claude Code", Level::L1,
-            &[], &[],
-            &["~/.claude/debug", "~/.claude/shell-snapshots", "~/.claude/statsig"],
+            "claude-code.caches",
+            "Claude Code",
+            Level::L1,
+            &[],
+            &[],
+            &[
+                "~/.claude/debug",
+                "~/.claude/shell-snapshots",
+                "~/.claude/statsig",
+            ],
             "Claude Code 调试日志与临时 Shell 快照（不含会话与 Skills）",
             "重启 Claude Code 自动重建；会话、CLAUDE.md 与 skills 受 L3 保护",
         ),
         rule(
-            "codex.logs", "Codex CLI", Level::L1,
-            &[], &[],
+            "codex.logs",
+            "Codex CLI",
+            Level::L1,
+            &[],
+            &[],
             &["~/.codex/log", "~/.codex/tmp"],
             "Codex CLI 运行日志与临时文件",
             "重启自动重建；登录态、配置与会话均保留",
         ),
         rule(
-            "gemini-cli.tmp", "Gemini CLI", Level::L1,
-            &[], &[],
+            "gemini-cli.tmp",
+            "Gemini CLI",
+            Level::L1,
+            &[],
+            &[],
             &["~/.gemini/tmp"],
             "Gemini CLI 临时运行文件",
             "下次运行自动重建；skills 与凭据受 L3 保护",
         ),
         with_env_suffix(
             rule(
-                "huggingface.hub", "Hugging Face", Level::L2,
-                &[], &["HUGGINGFACE_HUB_CACHE"],
+                "huggingface.hub",
+                "Hugging Face",
+                Level::L2,
+                &[],
+                &["HUGGINGFACE_HUB_CACHE"],
                 &["~/.cache/huggingface/hub"],
                 "Hugging Face Hub 本地模型权重缓存",
                 "下次加载对应模型需重新下载权重；代码不受影响",
             ),
-            "HF_HOME", "hub",
+            "HF_HOME",
+            "hub",
         ),
         rule(
-            "modelscope.cache", "ModelScope", Level::L2,
-            &[], &["MODELSCOPE_CACHE"],
+            "modelscope.cache",
+            "ModelScope",
+            Level::L2,
+            &[],
+            &["MODELSCOPE_CACHE"],
             &["~/.cache/modelscope/hub"],
             "魔搭 ModelScope 本地模型权重缓存",
             "下次加载模型需重新下载权重",
         ),
         rule(
-            "torch.cache", "PyTorch", Level::L2,
-            &[], &["TORCH_HOME"],
+            "torch.cache",
+            "PyTorch",
+            Level::L2,
+            &[],
+            &["TORCH_HOME"],
             &["~/.cache/torch"],
             "PyTorch 预训练模型与 Hub 缓存",
             "下次加载预训练权重会重新下载",
@@ -922,8 +1100,11 @@ pub fn linux_rules() -> Vec<Rule> {
     }
 
     let mut vscode_config = rule(
-        "vscode.user-config", "VS Code", Level::L3,
-        &[], &[],
+        "vscode.user-config",
+        "VS Code",
+        Level::L3,
+        &[],
+        &[],
         &[
             "~/.config/Code/User/settings.json",
             "~/.config/Code/User/keybindings.json",
@@ -938,8 +1119,11 @@ pub fn linux_rules() -> Vec<Rule> {
     rules.push(vscode_config);
 
     let mut ai_agent_assets = rule(
-        "ai.agent-assets", "AI Agents", Level::L3,
-        &[], &[],
+        "ai.agent-assets",
+        "AI Agents",
+        Level::L3,
+        &[],
+        &[],
         &[],
         "AI Agent 的 Skills、CLAUDE.md / AGENTS.md、mcp.json、Memory 与会话记录为硬保护项",
         "按组件名代码级永久保护，永不进入可清理列表",
@@ -1028,14 +1212,37 @@ pub fn discover_extra_rules() -> Vec<Rule> {
 /// ruleset says. Checked case-insensitively on every candidate path.
 pub fn is_protected_component(name: &str) -> bool {
     const PROTECTED: [&str; 30] = [
-        "settings.json", "keybindings.json", "snippets", "globalstorage",
-        "local storage", "indexeddb", "session storage", "credentials",
-        "tokens", "conversations", "chats", "threads", "messages", "history",
-        "state.vscdb", ".git", ".env", "secrets", "auth", "account", "login",
+        "settings.json",
+        "keybindings.json",
+        "snippets",
+        "globalstorage",
+        "local storage",
+        "indexeddb",
+        "session storage",
+        "credentials",
+        "tokens",
+        "conversations",
+        "chats",
+        "threads",
+        "messages",
+        "history",
+        "state.vscdb",
+        ".git",
+        ".env",
+        "secrets",
+        "auth",
+        "account",
+        "login",
         ".devclean-quarantine",
         // AI Agent durable assets (skills, instructions, MCP config, memory, sessions)
-        "skills", "claude.md", "agents.md", "mcp.json", "memory", "sessions",
-        "oauth_creds.json", "auth.json",
+        "skills",
+        "claude.md",
+        "agents.md",
+        "mcp.json",
+        "memory",
+        "sessions",
+        "oauth_creds.json",
+        "auth.json",
     ];
     let lower = name.to_ascii_lowercase();
     PROTECTED.contains(&lower.as_str())
@@ -1256,17 +1463,28 @@ mod tests {
         // CARGO_HOME / PNPM_HOME / GRADLE_USER_HOME point at a parent tree that
         // contains config, credentials and binaries. They must only ever be
         // used with a suffix that narrows down to the cache subdirectory.
-        for id in ["cargo.registry-cache", "cargo.registry-src", "pnpm.store", "gradle.caches"] {
+        for id in [
+            "cargo.registry-cache",
+            "cargo.registry-src",
+            "pnpm.store",
+            "gradle.caches",
+        ] {
             let r = windows_rules().into_iter().find(|r| r.id == id).unwrap();
             assert!(!r.probe.env_suffix.is_empty(), "{id} must declare a suffix");
             assert!(
-                !r.probe.env_keys.iter().any(|k| k.contains("HOME") || k == "PNPM_HOME"),
+                !r.probe
+                    .env_keys
+                    .iter()
+                    .any(|k| k.contains("HOME") || k == "PNPM_HOME"),
                 "{id} must not treat a home variable as the cache itself"
             );
         }
         for r in builtin_rules() {
             assert!(
-                !r.probe.env_keys.iter().any(|k| k == "CARGO_HOME" || k == "PNPM_HOME" || k == "GRADLE_USER_HOME"),
+                !r.probe
+                    .env_keys
+                    .iter()
+                    .any(|k| k == "CARGO_HOME" || k == "PNPM_HOME" || k == "GRADLE_USER_HOME"),
                 "{} must not treat a home variable as the cache itself",
                 r.id
             );
@@ -1281,11 +1499,25 @@ mod tests {
             signature: None,
         };
         let mut new = old.clone();
-        new.rules.iter_mut().find(|r| r.id == "npm.cache").unwrap().level = Level::L3;
-        assert!(diff(&old, &new).iter().any(|c| c.kind == ChangeKind::Modified));
+        new.rules
+            .iter_mut()
+            .find(|r| r.id == "npm.cache")
+            .unwrap()
+            .level = Level::L3;
+        assert!(diff(&old, &new)
+            .iter()
+            .any(|c| c.kind == ChangeKind::Modified));
 
-        old.rules.iter_mut().find(|r| r.id == "npm.cache").unwrap().level = Level::L3;
-        new.rules.iter_mut().find(|r| r.id == "npm.cache").unwrap().level = Level::L1;
+        old.rules
+            .iter_mut()
+            .find(|r| r.id == "npm.cache")
+            .unwrap()
+            .level = Level::L3;
+        new.rules
+            .iter_mut()
+            .find(|r| r.id == "npm.cache")
+            .unwrap()
+            .level = Level::L1;
         assert!(diff(&old, &new)
             .iter()
             .any(|c| c.kind == ChangeKind::Escalated && c.needs_confirmation));
@@ -1313,11 +1545,15 @@ mod tests {
         ] {
             assert!(rules.len() >= 18, "{name} ruleset too small");
             assert!(
-                rules.iter().any(|r| r.id == "ai.agent-assets" && r.protected && r.level == Level::L3),
+                rules
+                    .iter()
+                    .any(|r| r.id == "ai.agent-assets" && r.protected && r.level == Level::L3),
                 "{name} missing L3 ai.agent-assets"
             );
             assert!(
-                rules.iter().any(|r| r.id == "vscode.user-config" && r.protected && r.level == Level::L3),
+                rules
+                    .iter()
+                    .any(|r| r.id == "vscode.user-config" && r.protected && r.level == Level::L3),
                 "{name} missing L3 vscode.user-config"
             );
             assert!(

@@ -196,7 +196,10 @@ fn handle_tool_call(service: &AppService, id: Value, params: &Value) -> JsonRpcR
     let Some(name) = params.get("name").and_then(Value::as_str) else {
         return JsonRpcResponse::err(id, -32602, "missing tool name");
     };
-    let args = params.get("arguments").cloned().unwrap_or_else(|| json!({}));
+    let args = params
+        .get("arguments")
+        .cloned()
+        .unwrap_or_else(|| json!({}));
 
     let result = match name {
         "devclean_scan_summary" => call_scan_summary(service, &args),
@@ -251,9 +254,21 @@ fn call_scan_summary(service: &AppService, args: &Value) -> std::result::Result<
 
 fn is_ai_rule(rule_id: &str) -> bool {
     const PREFIXES: [&str; 15] = [
-        "claude", "codex", "gemini", "chatgpt", "cursor", "windsurf", "trae",
-        "opencode", "mcp.", "huggingface.", "modelscope.", "torch.", "triton.",
-        "whisper.", "ai.",
+        "claude",
+        "codex",
+        "gemini",
+        "chatgpt",
+        "cursor",
+        "windsurf",
+        "trae",
+        "opencode",
+        "mcp.",
+        "huggingface.",
+        "modelscope.",
+        "torch.",
+        "triton.",
+        "whisper.",
+        "ai.",
     ];
     let lower = rule_id.to_ascii_lowercase();
     PREFIXES.iter().any(|p| lower.starts_with(p))
@@ -278,10 +293,7 @@ fn call_list_ai_bloat(service: &AppService) -> std::result::Result<Value, String
     }))
 }
 
-fn call_inspect_projects(
-    service: &AppService,
-    args: &Value,
-) -> std::result::Result<Value, String> {
+fn call_inspect_projects(service: &AppService, args: &Value) -> std::result::Result<Value, String> {
     let roots: Vec<PathBuf> = args
         .get("roots")
         .and_then(Value::as_array)
@@ -374,8 +386,12 @@ mod tests {
         .expect("tools/list response");
         let list = tools["result"]["tools"].as_array().unwrap();
         assert_eq!(list.len(), 5);
-        assert!(list.iter().all(|t| t["annotations"]["readOnlyHint"] == true));
-        assert!(list.iter().all(|t| t["annotations"]["destructiveHint"] == false));
+        assert!(list
+            .iter()
+            .all(|t| t["annotations"]["readOnlyHint"] == true));
+        assert!(list
+            .iter()
+            .all(|t| t["annotations"]["destructiveHint"] == false));
     }
 
     #[test]

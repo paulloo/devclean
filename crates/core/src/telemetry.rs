@@ -28,9 +28,7 @@ pub const ALLOWED_KEYS: [&str; 9] = [
 /// looks like a path, a file name or user content.
 fn looks_like_path(value: &Value) -> bool {
     match value {
-        Value::String(s) => {
-            s.contains('\\') || s.contains('/') || s.contains(':') || s.len() > 64
-        }
+        Value::String(s) => s.contains('\\') || s.contains('/') || s.contains(':') || s.len() > 64,
         _ => false,
     }
 }

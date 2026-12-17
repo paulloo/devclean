@@ -208,7 +208,9 @@ pub fn probe_docker() -> DockerProbeResult {
     #[cfg(not(windows))]
     let mut cmd = Command::new("docker");
 
-    let output = cmd.args(["system", "df", "--format", "{{json .}}"]).output();
+    let output = cmd
+        .args(["system", "df", "--format", "{{json .}}"])
+        .output();
     let Ok(out) = output else {
         return DockerProbeResult {
             detected: false,
@@ -233,7 +235,10 @@ pub fn probe_docker() -> DockerProbeResult {
 
     let text = String::from_utf8_lossy(&out.stdout);
     let items = parse_docker_df_jsonl(&text);
-    let total_bytes = items.iter().map(|i| i.size_bytes).fold(0u64, u64::saturating_add);
+    let total_bytes = items
+        .iter()
+        .map(|i| i.size_bytes)
+        .fold(0u64, u64::saturating_add);
     let reclaimable_bytes = items
         .iter()
         .map(|i| i.reclaimable_bytes)

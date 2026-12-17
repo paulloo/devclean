@@ -1,5 +1,6 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+mod cli_install;
 mod commands;
 
 use devclean_core::service::AppService;
@@ -29,8 +30,15 @@ fn main() {
         .manage(service)
         .setup(|app| {
             // System Tray with quick read-only check & restore window actions
-            let show_item = MenuItem::with_id(app, "show", "Open DevClean Cockpit", true, None::<&str>)?;
-            let check_item = MenuItem::with_id(app, "check", "Check Disk Level Now (Read-Only)", true, None::<&str>)?;
+            let show_item =
+                MenuItem::with_id(app, "show", "Open DevClean Cockpit", true, None::<&str>)?;
+            let check_item = MenuItem::with_id(
+                app,
+                "check",
+                "Check Disk Level Now (Read-Only)",
+                true,
+                None::<&str>,
+            )?;
             let quit_item = MenuItem::with_id(app, "quit", "Quit DevClean", true, None::<&str>)?;
             let menu = Menu::with_items(app, &[&show_item, &check_item, &quit_item])?;
 
@@ -149,6 +157,9 @@ fn main() {
             commands::activate_license,
             commands::deactivate_license,
             commands::reveal_model_location,
+            commands::cli_status,
+            commands::install_cli_to_path,
+            commands::uninstall_cli_from_path,
         ])
         .run(tauri::generate_context!())
         .expect("error while running DevClean");

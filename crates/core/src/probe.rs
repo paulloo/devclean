@@ -79,12 +79,7 @@ fn run_probe_command(tool: &str) -> Option<PathBuf> {
     path.is_dir().then_some(path)
 }
 
-fn outcome(
-    rule: &Rule,
-    paths: Vec<PathBuf>,
-    source: ProbeSource,
-    detail: String,
-) -> ProbeOutcome {
+fn outcome(rule: &Rule, paths: Vec<PathBuf>, source: ProbeSource, detail: String) -> ProbeOutcome {
     ProbeOutcome {
         rule_id: rule.id.clone(),
         tool: rule.tool.clone(),

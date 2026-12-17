@@ -52,11 +52,26 @@ struct ModelRootSpec {
 }
 
 static MODEL_ROOTS: &[ModelRootSpec] = &[
-    ModelRootSpec { provider: "Ollama", pattern: "~/.ollama/models/blobs" },
-    ModelRootSpec { provider: "HuggingFace", pattern: "~/.cache/huggingface/hub" },
-    ModelRootSpec { provider: "ModelScope", pattern: "~/.cache/modelscope" },
-    ModelRootSpec { provider: "LM Studio", pattern: "~/.cache/lm-studio/models" },
-    ModelRootSpec { provider: "PyTorch", pattern: "~/.cache/torch" },
+    ModelRootSpec {
+        provider: "Ollama",
+        pattern: "~/.ollama/models/blobs",
+    },
+    ModelRootSpec {
+        provider: "HuggingFace",
+        pattern: "~/.cache/huggingface/hub",
+    },
+    ModelRootSpec {
+        provider: "ModelScope",
+        pattern: "~/.cache/modelscope",
+    },
+    ModelRootSpec {
+        provider: "LM Studio",
+        pattern: "~/.cache/lm-studio/models",
+    },
+    ModelRootSpec {
+        provider: "PyTorch",
+        pattern: "~/.cache/torch",
+    },
 ];
 
 /// Scan default local AI model directories for duplicate weight files.
@@ -190,7 +205,10 @@ fn is_weight_file(path: &Path) -> bool {
         return true;
     }
     matches!(
-        path.extension().and_then(|e| e.to_str()).map(|s| s.to_ascii_lowercase()).as_deref(),
+        path.extension()
+            .and_then(|e| e.to_str())
+            .map(|s| s.to_ascii_lowercase())
+            .as_deref(),
         Some("gguf" | "safetensors" | "bin" | "pt" | "pth" | "onnx" | "ckpt")
     ) || path
         .parent()
@@ -253,10 +271,7 @@ mod tests {
         fs::write(lmstudio.join("other-7b.gguf"), &diff_payload).unwrap();
 
         let report = scan_roots_for_duplicates(
-            &[
-                ("Ollama".into(), ollama),
-                ("LM Studio".into(), lmstudio),
-            ],
+            &[("Ollama".into(), ollama), ("LM Studio".into(), lmstudio)],
             128 * 1024,
         );
         assert_eq!(report.groups.len(), 1);

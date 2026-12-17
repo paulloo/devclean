@@ -47,22 +47,77 @@ const MANIFESTS: &[(&str, &str)] = &[
 /// trees can hold hundreds of thousands of files; walking them would freeze
 /// the UI and produce bogus nested "projects".
 const SKIP_DIRS: &[&str] = &[
-    "node_modules", "target", "dist", "build", "bin", "obj", ".git", ".svn", ".hg",
-    "vendor", ".venv", "venv", "__pycache__", ".next", ".gradle", ".idea", ".vs",
-    ".vscode", "appdata", "windows", "program files", "program files (x86)",
-    "programdata", "$recycle.bin", "system volume information", "packages", ".cache",
-    "temp", "tmp", "quarantine", "deriveddata", "pods", ".dart_tool", ".turbo",
-    ".parcel-cache", "coverage", ".pytest_cache", ".mypy_cache", ".ruff_cache",
-    ".tox", "site-packages",
+    "node_modules",
+    "target",
+    "dist",
+    "build",
+    "bin",
+    "obj",
+    ".git",
+    ".svn",
+    ".hg",
+    "vendor",
+    ".venv",
+    "venv",
+    "__pycache__",
+    ".next",
+    ".gradle",
+    ".idea",
+    ".vs",
+    ".vscode",
+    "appdata",
+    "windows",
+    "program files",
+    "program files (x86)",
+    "programdata",
+    "$recycle.bin",
+    "system volume information",
+    "packages",
+    ".cache",
+    "temp",
+    "tmp",
+    "quarantine",
+    "deriveddata",
+    "pods",
+    ".dart_tool",
+    ".turbo",
+    ".parcel-cache",
+    "coverage",
+    ".pytest_cache",
+    ".mypy_cache",
+    ".ruff_cache",
+    ".tox",
+    "site-packages",
 ];
 
 /// Directories that can be rebuilt from the manifest. Kept in sync with
 /// `artifacts.rs` so the project view and the cleanable candidates agree.
 const REBUILDABLE: &[&str] = &[
-    "node_modules", "target", "dist", "build", ".next", ".gradle", "bin", "obj",
-    ".venv", "venv", "__pycache__", ".pytest_cache", ".mypy_cache", ".ruff_cache",
-    ".tox", ".turbo", ".parcel-cache", ".vite", "coverage", ".nuxt", ".output",
-    ".svelte-kit", ".angular", "vendor", ".dart_tool",
+    "node_modules",
+    "target",
+    "dist",
+    "build",
+    ".next",
+    ".gradle",
+    "bin",
+    "obj",
+    ".venv",
+    "venv",
+    "__pycache__",
+    ".pytest_cache",
+    ".mypy_cache",
+    ".ruff_cache",
+    ".tox",
+    ".turbo",
+    ".parcel-cache",
+    ".vite",
+    "coverage",
+    ".nuxt",
+    ".output",
+    ".svelte-kit",
+    ".angular",
+    "vendor",
+    ".dart_tool",
 ];
 
 pub struct ProjectService<'a> {
@@ -213,9 +268,7 @@ impl<'a> ProjectService<'a> {
                 }
                 if found.len() >= max_projects {
                     truncated = true;
-                    warnings.push(format!(
-                        "已达到项目数量上限 {max_projects}，结果可能不完整"
-                    ));
+                    warnings.push(format!("已达到项目数量上限 {max_projects}，结果可能不完整"));
                     break;
                 }
                 if seen_paths.insert(normalize(&path)) {
@@ -246,7 +299,11 @@ impl<'a> ProjectService<'a> {
             });
             projects.push(self.profile(item));
         }
-        projects.sort_by(|a, b| b.activity_days.unwrap_or(-1).cmp(&a.activity_days.unwrap_or(-1)));
+        projects.sort_by(|a, b| {
+            b.activity_days
+                .unwrap_or(-1)
+                .cmp(&a.activity_days.unwrap_or(-1))
+        });
 
         Ok(ProjectScanResult {
             projects,
@@ -424,7 +481,10 @@ fn dir_size(path: &Path) -> u64 {
     }
     let mut total = 0u64;
     let mut files = 0usize;
-    for entry in WalkDir::new(long_path(path)).follow_links(false).into_iter() {
+    for entry in WalkDir::new(long_path(path))
+        .follow_links(false)
+        .into_iter()
+    {
         if files >= MAX_FILES_PER_PROJECT {
             break;
         }
@@ -516,7 +576,11 @@ fn is_worktree_merged(worktree: &Path, main_repo: &Path) -> bool {
     if main_head.is_empty() {
         return false;
     }
-    git_output(worktree, &["merge-base", "--is-ancestor", "HEAD", main_head]).is_some()
+    git_output(
+        worktree,
+        &["merge-base", "--is-ancestor", "HEAD", main_head],
+    )
+    .is_some()
 }
 
 #[cfg(test)]
@@ -576,7 +640,10 @@ mod tests {
         let names: Vec<&str> = result.projects.iter().map(|p| p.name.as_str()).collect();
         assert!(names.contains(&"app"), "found: {names:?}");
         assert!(names.contains(&"api"), "found: {names:?}");
-        assert!(!names.contains(&"leftover"), "dependency tree was walked: {names:?}");
+        assert!(
+            !names.contains(&"leftover"),
+            "dependency tree was walked: {names:?}"
+        );
         assert_eq!(result.projects.len(), 2);
     }
 
@@ -701,11 +768,23 @@ mod tests {
         }
         let _ = git_output(
             &main_repo,
-            &["worktree", "add", "-b", "agent/task-1", &wt_clean.to_string_lossy()],
+            &[
+                "worktree",
+                "add",
+                "-b",
+                "agent/task-1",
+                &wt_clean.to_string_lossy(),
+            ],
         );
         let _ = git_output(
             &main_repo,
-            &["worktree", "add", "-b", "agent/task-2", &wt_dirty.to_string_lossy()],
+            &[
+                "worktree",
+                "add",
+                "-b",
+                "agent/task-2",
+                &wt_dirty.to_string_lossy(),
+            ],
         );
         // Dirty worktree has an untracked file and must NEVER be flagged as orphan.
         touch(&wt_dirty.join("wip.txt"));
@@ -723,13 +802,21 @@ mod tests {
             .discover(&[root.path().to_path_buf()], &[], &noop(), &no_cancel())
             .unwrap();
 
-        let clean = result.projects.iter().find(|p| p.name == "wt-clean").unwrap();
+        let clean = result
+            .projects
+            .iter()
+            .find(|p| p.name == "wt-clean")
+            .unwrap();
         assert!(clean.is_worktree);
         assert!(clean.worktree_merged);
         assert_eq!(clean.worktree_branch.as_deref(), Some("agent/task-1"));
         assert_eq!(clean.suggestion, ProjectSuggestion::OrphanWorktree);
 
-        let dirty = result.projects.iter().find(|p| p.name == "wt-dirty").unwrap();
+        let dirty = result
+            .projects
+            .iter()
+            .find(|p| p.name == "wt-dirty")
+            .unwrap();
         assert!(dirty.is_worktree);
         assert!(dirty.has_uncommitted_changes);
         assert_eq!(dirty.suggestion, ProjectSuggestion::ExcludedDirty);

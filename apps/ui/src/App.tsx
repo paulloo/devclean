@@ -1388,16 +1388,27 @@ export const App: React.FC = () => {
                                 <div className="pipe-size">{human(d.size_bytes)}</div>
                               </div>
                             ))}
-                            <div className="cmd-block" style={{ marginTop: 10 }}>
-                              <span>wsl --shutdown &amp;&amp; Optimize-VHD -Path &quot;&lt;vhdx&gt;&quot; -Mode Full</span>
-                              <button
-                                className="btn sm ghost"
-                                type="button"
-                                onClick={() => handleCopyText('wsl --shutdown', t('env.cmdCopied'))}
-                              >
-                                {t('common.copy')}
-                              </button>
-                            </div>
+                            {(() => {
+                              const diskpartSteps = envReport.wsl.distros
+                                .map((d) => {
+                                  const safePath = d.vhdx_path.replace(/'/g, "''");
+                                  return `('select vdisk file=' + [char]34 + '${safePath}' + [char]34), 'attach vdisk readonly', 'compact vdisk', 'detach vdisk'`;
+                                })
+                                .join(', ');
+                              const wslCmd = `powershell -NoProfile -Command "wsl --shutdown; ${diskpartSteps} | diskpart"`;
+                              return (
+                                <div className="cmd-block" style={{ marginTop: 10 }}>
+                                  <span>{wslCmd}</span>
+                                  <button
+                                    className="btn sm ghost"
+                                    type="button"
+                                    onClick={() => handleCopyText(wslCmd, t('env.cmdCopied'))}
+                                  >
+                                    {t('common.copy')}
+                                  </button>
+                                </div>
+                              );
+                            })()}
                           </>
                         )}
                       </div>

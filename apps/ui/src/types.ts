@@ -41,6 +41,14 @@ export interface DuplicateModelsReport {
   files_scanned: number;
 }
 
+export interface CliInstallStatus {
+  bundled: boolean;
+  binary_path: string | null;
+  in_path: boolean;
+  install_target: string | null;
+  note: string;
+}
+
 export interface AppStatus {
   app_version: string;
   ruleset_version: string;

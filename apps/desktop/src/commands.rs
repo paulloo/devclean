@@ -31,9 +31,8 @@ fn fail(err: &DevcleanError) -> String {
 }
 
 fn ok<T: Serialize>(value: &T) -> CmdResult {
-    serde_json::to_value(value).map_err(|e| {
-        json!({ "code": "SERIALIZATION_ERROR", "message": e.to_string() }).to_string()
-    })
+    serde_json::to_value(value)
+        .map_err(|e| json!({ "code": "SERIALIZATION_ERROR", "message": e.to_string() }).to_string())
 }
 
 fn wrap<T: Serialize>(result: devclean_core::Result<T>) -> CmdResult {
@@ -136,11 +135,7 @@ pub fn restore(service: State<'_, AppService>, batch_id: String) -> CmdResult {
 /// Irreversible: deletes the quarantine copy of a batch to actually free disk.
 /// The UI must send the literal typed confirmation "PURGE".
 #[tauri::command]
-pub fn purge_batch(
-    service: State<'_, AppService>,
-    batch_id: String,
-    confirm: String,
-) -> CmdResult {
+pub fn purge_batch(service: State<'_, AppService>, batch_id: String, confirm: String) -> CmdResult {
     if confirm != "PURGE" {
         return Err(fail(&DevcleanError::UnsafeOperation(
             "typed confirmation is required to purge a batch".into(),
@@ -345,7 +340,9 @@ pub fn migrate_asset(
     target_drive: String,
 ) -> CmdResult {
     if !service.try_begin_migration() {
-        return ok(&json!({ "started": false, "reason": "A migration task is already in progress" }));
+        return ok(
+            &json!({ "started": false, "reason": "A migration task is already in progress" }),
+        );
     }
     let app_for_progress = app.clone();
     tauri::async_runtime::spawn_blocking(move || {
@@ -381,7 +378,9 @@ pub fn rollback_migration(
     migration_id: String,
 ) -> CmdResult {
     if !service.try_begin_migration() {
-        return ok(&json!({ "started": false, "reason": "A migration task is already in progress" }));
+        return ok(
+            &json!({ "started": false, "reason": "A migration task is already in progress" }),
+        );
     }
     let app_for_progress = app.clone();
     tauri::async_runtime::spawn_blocking(move || {
@@ -438,11 +437,10 @@ pub fn check_sentinel(app: AppHandle, service: State<'_, AppService>) -> CmdResu
 
 #[tauri::command]
 pub async fn scan_duplicate_models() -> CmdResult {
-    let report = tauri::async_runtime::spawn_blocking(
-        devclean_core::dedup::scan_default_model_duplicates,
-    )
-    .await
-    .map_err(|e| json!({ "code": "SCAN_FAILED", "message": e.to_string() }).to_string())?;
+    let report =
+        tauri::async_runtime::spawn_blocking(devclean_core::dedup::scan_default_model_duplicates)
+            .await
+            .map_err(|e| json!({ "code": "SCAN_FAILED", "message": e.to_string() }).to_string())?;
     ok(&report)
 }
 
@@ -464,7 +462,9 @@ pub fn migrate_custom_dir(
     target_drive: String,
 ) -> CmdResult {
     if !service.try_begin_migration() {
-        return ok(&json!({ "started": false, "reason": "A migration task is already in progress" }));
+        return ok(
+            &json!({ "started": false, "reason": "A migration task is already in progress" }),
+        );
     }
     let app_for_progress = app.clone();
     tauri::async_runtime::spawn_blocking(move || {
@@ -472,7 +472,8 @@ pub fn migrate_custom_dir(
         let progress: devclean_core::migrate::MigrateProgressFn = Arc::new(move |update| {
             let _ = app_for_progress.emit("migrate://progress", update);
         });
-        let outcome = svc.migrate_custom_dir(&PathBuf::from(&source_path), &target_drive, Some(progress));
+        let outcome =
+            svc.migrate_custom_dir(&PathBuf::from(&source_path), &target_drive, Some(progress));
         svc.end_migration();
         match outcome {
             Ok(manifest) => {
@@ -511,4 +512,35 @@ pub fn deactivate_license(service: State<'_, AppService>) -> CmdResult {
 #[tauri::command]
 pub fn reveal_model_location(service: State<'_, AppService>, path: String) -> CmdResult {
     wrap(service.reveal_model_location(&path))
+}
+
+#[tauri::command]
+pub fn cli_status() -> CmdResult {
+    ok(&crate::cli_install::cli_status())
+}
+
+#[tauri::command]
+pub fn install_cli_to_path() -> CmdResult {
+    match crate::cli_install::install_cli_to_path() {
+        Ok(st) => ok(&st),
+        Err(message) => Err(json!({
+            "code": "CLI_INSTALL_FAILED",
+            "message": message,
+            "retryable": true,
+        })
+        .to_string()),
+    }
+}
+
+#[tauri::command]
+pub fn uninstall_cli_from_path() -> CmdResult {
+    match crate::cli_install::uninstall_cli_from_path() {
+        Ok(st) => ok(&st),
+        Err(message) => Err(json!({
+            "code": "CLI_UNINSTALL_FAILED",
+            "message": message,
+            "retryable": true,
+        })
+        .to_string()),
+    }
 }

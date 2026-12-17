@@ -910,6 +910,16 @@ html, body {
   overflow-x: auto;
 }
 
+.cmd-block > span {
+  min-width: 0;
+  word-break: break-all;
+}
+
+.cmd-block > button {
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+
 /* ─── Interactive Env Hint & Advisory Chips ─── */
 .env-btn {
   appearance: none;

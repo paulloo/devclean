@@ -233,7 +233,14 @@ pub fn same_volume(a: &Path, b: &Path) -> bool {
         use std::os::unix::fs::MetadataExt;
         let dev_of = |p: &Path| {
             fs::symlink_metadata(p)
-                .or_else(|_| p.parent().map(fs::symlink_metadata).transpose().and_then(|o| o.ok_or_else(|| std::io::Error::from(std::io::ErrorKind::NotFound))))
+                .or_else(|_| {
+                    p.parent()
+                        .map(fs::symlink_metadata)
+                        .transpose()
+                        .and_then(|o| {
+                            o.ok_or_else(|| std::io::Error::from(std::io::ErrorKind::NotFound))
+                        })
+                })
                 .map(|m| m.dev())
                 .ok()
         };

@@ -13,7 +13,9 @@
 use crate::artifacts::ProgressFn;
 use crate::config::Config;
 use crate::error::{DevcleanError, Result};
-use crate::model::{Candidate, CandidateState, Level, ScanProgress, ScanReport, ScanWarning, Totals};
+use crate::model::{
+    Candidate, CandidateState, Level, ScanProgress, ScanReport, ScanWarning, Totals,
+};
 use crate::platform::{file_identity, is_reparse_point, long_path, process_running};
 use crate::probe;
 use crate::rules::{is_protected_component, process_names, RuleRegistry};
@@ -87,7 +89,11 @@ pub struct ScanService<'a> {
 
 impl<'a> ScanService<'a> {
     pub fn new(cfg: &'a Config, registry: &'a RuleRegistry) -> Self {
-        Self { cfg, registry, excluded: Vec::new() }
+        Self {
+            cfg,
+            registry,
+            excluded: Vec::new(),
+        }
     }
 
     /// User whitelist always wins over any ruleset (FR-07).
@@ -181,7 +187,9 @@ impl<'a> ScanService<'a> {
         let mut totals = Totals::default();
 
         for (target, stats) in measured {
-            let Some(rule) = rules.iter().find(|r| r.id == target.rule_id) else { continue };
+            let Some(rule) = rules.iter().find(|r| r.id == target.rule_id) else {
+                continue;
+            };
 
             if stats.unresolved_identity > 0 {
                 warnings.push(ScanWarning {
@@ -230,7 +238,9 @@ impl<'a> ScanService<'a> {
         }
 
         candidates.sort_by(|a, b| {
-            a.level.cmp(&b.level).then(b.size_physical.cmp(&a.size_physical))
+            a.level
+                .cmp(&b.level)
+                .then(b.size_physical.cmp(&a.size_physical))
         });
 
         totals.candidate_count = candidates.len();
@@ -277,7 +287,9 @@ impl<'a> ScanService<'a> {
 }
 
 pub(crate) fn normalize(path: &Path) -> String {
-    path.to_string_lossy().replace('/', "\\").to_ascii_lowercase()
+    path.to_string_lossy()
+        .replace('/', "\\")
+        .to_ascii_lowercase()
 }
 
 fn blocking_reason(
@@ -322,7 +334,9 @@ fn direct_files(root: &Path, budget: &AtomicU64, cancel: &AtomicBool) -> Vec<Fil
             break;
         }
         let path = entry.path();
-        let Ok(meta) = fs::symlink_metadata(long_path(&path)) else { continue };
+        let Ok(meta) = fs::symlink_metadata(long_path(&path)) else {
+            continue;
+        };
         if !meta.is_file() || is_reparse_point(&meta) {
             continue;
         }
@@ -338,7 +352,9 @@ fn direct_subdirs(root: &Path) -> Vec<PathBuf> {
     };
     for entry in entries.flatten() {
         let path = entry.path();
-        let Ok(meta) = fs::symlink_metadata(long_path(&path)) else { continue };
+        let Ok(meta) = fs::symlink_metadata(long_path(&path)) else {
+            continue;
+        };
         if meta.is_dir() && !is_reparse_point(&meta) {
             out.push(path);
         }
@@ -352,7 +368,11 @@ fn measure_one(path: &Path, meta: &fs::Metadata, budget: &AtomicU64) -> FileMeas
     let within_budget = examined <= limit;
     FileMeasurement {
         len: meta.len(),
-        identity: if within_budget { file_identity(path) } else { None },
+        identity: if within_budget {
+            file_identity(path)
+        } else {
+            None
+        },
         modified: meta.modified().ok().map(DateTime::<Utc>::from),
         budget_skipped: !within_budget,
     }

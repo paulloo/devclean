@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import type { AppStatus, MigrationOverview, RulePackage, ScanReport } from '../types';
+import type { AppStatus, CliInstallStatus, MigrationOverview, RulePackage, ScanReport } from '../types';
 import { human } from '../lib/format';
 import { ipcCall } from '../lib/tauri';
 import { useI18n, type Locale } from '../lib/i18n';
@@ -83,13 +83,20 @@ export const SettingsDrawer: React.FC<{
   const [licenseKey, setLicenseKey] = useState('');
   const [rootsText, setRootsText] = useState('');
   const [excludedText, setExcludedText] = useState('');
+  const [cliStatus, setCliStatus] = useState<CliInstallStatus | null>(null);
+  const [cliBusy, setCliBusy] = useState(false);
 
   useEffect(() => {
     if (!open) return;
-    Promise.all([ipcCall<AppStatus>('status'), ipcCall<RulePackage>('rules')])
-      .then(([st, r]) => {
+    Promise.all([
+      ipcCall<AppStatus>('status'),
+      ipcCall<RulePackage>('rules'),
+      ipcCall<CliInstallStatus>('cli_status').catch(() => null),
+    ])
+      .then(([st, r, cli]) => {
         setStatus(st);
         setPkg(r);
+        setCliStatus(cli);
         setIncludeArtifacts(Boolean(st.include_artifacts));
         if (st.sentinel) {
           setTrayEnabled(st.sentinel.tray_enabled);
@@ -365,6 +372,87 @@ export const SettingsDrawer: React.FC<{
               >
                 {t('settings.activate')}
               </button>
+            </div>
+          </div>
+
+          <div className="field-group">
+            <div className="field-label">
+              <span>{t('settings.cliTitle')}</span>
+              <span className={`tag ${cliStatus?.in_path ? 'emerald' : ''}`}>
+                {cliStatus?.in_path
+                  ? t('settings.cliInPath')
+                  : cliStatus?.bundled
+                    ? t('settings.cliNotInPath')
+                    : t('settings.cliNotBundled')}
+              </span>
+            </div>
+            <div className="panel-meta">{t('settings.cliDesc')}</div>
+            {cliStatus?.binary_path && (
+              <div
+                className="mono"
+                style={{
+                  fontSize: 11,
+                  color: 'var(--ash)',
+                  padding: '6px 10px',
+                  borderRadius: 6,
+                  background: 'var(--obsidian)',
+                  border: '1px solid var(--hairline)',
+                  overflow: 'hidden',
+                  textOverflow: 'ellipsis',
+                  whiteSpace: 'nowrap',
+                }}
+                title={cliStatus.binary_path}
+              >
+                {cliStatus.binary_path}
+              </div>
+            )}
+            <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
+              {!cliStatus?.in_path ? (
+                <button
+                  className="btn sm primary"
+                  type="button"
+                  disabled={cliBusy || !cliStatus?.bundled}
+                  onClick={async () => {
+                    setCliBusy(true);
+                    try {
+                      const next = await ipcCall<CliInstallStatus>('install_cli_to_path');
+                      setCliStatus(next);
+                      onToast(t('settings.cliInstalledToast'));
+                    } catch (err) {
+                      const msg = (err as { message?: string })?.message ?? t('settings.cliOpFailed');
+                      onToast(msg, true);
+                    } finally {
+                      setCliBusy(false);
+                    }
+                  }}
+                >
+                  {t('settings.cliInstallBtn')}
+                </button>
+              ) : (
+                <button
+                  className="btn sm ghost"
+                  type="button"
+                  disabled={cliBusy}
+                  onClick={async () => {
+                    setCliBusy(true);
+                    try {
+                      const next = await ipcCall<CliInstallStatus>('uninstall_cli_from_path');
+                      setCliStatus(next);
+                      onToast(t('settings.cliUninstalledToast'));
+                    } catch (err) {
+                      const msg = (err as { message?: string })?.message ?? t('settings.cliOpFailed');
+                      onToast(msg, true);
+                    } finally {
+                      setCliBusy(false);
+                    }
+                  }}
+                >
+                  {t('settings.cliUninstallBtn')}
+                </button>
+              )}
+              <span className="mono" style={{ fontSize: 11, color: 'var(--ash)' }}>
+                devclean --help · devclean mcp
+              </span>
             </div>
           </div>
 

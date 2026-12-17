@@ -725,7 +725,7 @@ dependencies = [
 
 [[package]]
 name = "devclean-app"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "anyhow",
  "devclean-core",
@@ -740,7 +740,7 @@ dependencies = [
 
 [[package]]
 name = "devclean-cli"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "anyhow",
  "clap",
@@ -753,7 +753,7 @@ dependencies = [
 
 [[package]]
 name = "devclean-core"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "chrono",
  "directories",
@@ -775,7 +775,7 @@ dependencies = [
 
 [[package]]
 name = "devclean-mcp"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "anyhow",
  "devclean-core",

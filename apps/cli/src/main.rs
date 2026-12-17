@@ -153,9 +153,7 @@ enum MigrateAction {
         to: String,
     },
     /// Roll back a migrated asset by manifest ID back to its original path
-    Rollback {
-        migration_id: String,
-    },
+    Rollback { migration_id: String },
 }
 
 fn main() -> Result<()> {
@@ -208,7 +206,10 @@ fn main() -> Result<()> {
                 .map(|c| c.id.clone())
                 .collect();
             if ids.is_empty() {
-                println!("no selectable candidates matched {:?}; nothing was changed", rules);
+                println!(
+                    "no selectable candidates matched {:?}; nothing was changed",
+                    rules
+                );
                 return Ok(());
             }
             let confirmation = service.prepare(&ids)?;
@@ -219,7 +220,12 @@ fn main() -> Result<()> {
                 confirmation.l3_excluded
             );
             for item in confirmation.items.iter().take(10) {
-                println!("  [{}] {}  {}", item.level.as_str(), human(item.size), item.path.display());
+                println!(
+                    "  [{}] {}  {}",
+                    item.level.as_str(),
+                    human(item.size),
+                    item.path.display()
+                );
             }
             if !yes {
                 print!("type 'yes' to continue: ");
@@ -315,7 +321,11 @@ fn main() -> Result<()> {
                 meta.truncated
             );
             for project in shown {
-                let wt_tag = if project.is_worktree { " [WORKTREE]" } else { "" };
+                let wt_tag = if project.is_worktree {
+                    " [WORKTREE]"
+                } else {
+                    ""
+                };
                 println!(
                     "  {:<28} {:<12} {:>6} days  total={} rebuildable={}  {:?}{}",
                     project.name,
@@ -354,7 +364,9 @@ fn main() -> Result<()> {
         }
         Commands::Open { path, root } => {
             let roots = if root.is_empty() {
-                path.parent().map(|p| vec![p.to_path_buf()]).unwrap_or_default()
+                path.parent()
+                    .map(|p| vec![p.to_path_buf()])
+                    .unwrap_or_default()
             } else {
                 root
             };
@@ -368,10 +380,7 @@ fn main() -> Result<()> {
             let status = service.update_check()?;
             println!(
                 "{} -> {:?}: {} (offline={})",
-                status.current_version,
-                status.incoming_version,
-                status.message,
-                status.offline
+                status.current_version, status.incoming_version, status.message, status.offline
             );
             for change in &status.changes {
                 println!(
@@ -411,7 +420,11 @@ fn main() -> Result<()> {
                 println!("{}", serde_json::to_string_pretty(&report)?);
             } else {
                 println!("=== WSL2 (read-only) ===");
-                println!("  {} | total={}", report.wsl.note, human(report.wsl.total_bytes));
+                println!(
+                    "  {} | total={}",
+                    report.wsl.note,
+                    human(report.wsl.total_bytes)
+                );
                 for d in &report.wsl.distros {
                     println!(
                         "  - {:<24} {:>10}  {}",
@@ -440,7 +453,10 @@ fn main() -> Result<()> {
             if json {
                 println!("{}", serde_json::to_string_pretty(&trend)?);
             } else {
-                println!("{} snapshots recorded (privacy-safe aggregate totals only)", trend.snapshots.len());
+                println!(
+                    "{} snapshots recorded (privacy-safe aggregate totals only)",
+                    trend.snapshots.len()
+                );
                 if trend.snapshots.len() >= 2 {
                     let sign = if trend.delta_bytes >= 0 { "+" } else { "-" };
                     println!(
@@ -475,7 +491,10 @@ fn main() -> Result<()> {
                 service.clear_telemetry()?;
                 println!("telemetry queue cleared");
             } else {
-                println!("{}", serde_json::to_string_pretty(&service.telemetry_status())?);
+                println!(
+                    "{}",
+                    serde_json::to_string_pretty(&service.telemetry_status())?
+                );
             }
         }
         Commands::Migrate { action } => match action {
@@ -592,7 +611,10 @@ fn main() -> Result<()> {
         }
         Commands::License { action } => match action {
             LicenseAction::Status => {
-                println!("{}", serde_json::to_string_pretty(&service.license_status())?);
+                println!(
+                    "{}",
+                    serde_json::to_string_pretty(&service.license_status())?
+                );
             }
             LicenseAction::Activate { key } => {
                 let status = service.activate_license(&key)?;
@@ -662,7 +684,10 @@ fn print_report(report: &ScanReport) {
         }
     }
     for warning in &report.warnings {
-        println!("  warning [{}] {}: {}", warning.code, warning.tool, warning.message);
+        println!(
+            "  warning [{}] {}: {}",
+            warning.code, warning.tool, warning.message
+        );
     }
 }
 

@@ -48,23 +48,57 @@ pub fn category_of(rule_id: &str) -> &'static str {
         return "artifacts";
     }
     const AI_PREFIXES: [&str; 16] = [
-        "claude", "codex", "gemini", "chatgpt", "cursor", "windsurf", "trae",
-        "opencode", "mcp.", "huggingface.", "modelscope.", "torch.", "triton.",
-        "whisper.", "ollama.", "ai.",
+        "claude",
+        "codex",
+        "gemini",
+        "chatgpt",
+        "cursor",
+        "windsurf",
+        "trae",
+        "opencode",
+        "mcp.",
+        "huggingface.",
+        "modelscope.",
+        "torch.",
+        "triton.",
+        "whisper.",
+        "ollama.",
+        "ai.",
     ];
     if AI_PREFIXES.iter().any(|p| lower.starts_with(p)) {
         return "ai";
     }
     const PKG_PREFIXES: [&str; 19] = [
-        "npm.", "pnpm.", "yarn.", "bun.", "cargo.", "go.", "pip.", "uv.",
-        "poetry.", "conda.", "gradle.", "maven.", "nuget.", "deno.",
-        "composer.", "pub.", "node.", "scoop.", "homebrew.",
+        "npm.",
+        "pnpm.",
+        "yarn.",
+        "bun.",
+        "cargo.",
+        "go.",
+        "pip.",
+        "uv.",
+        "poetry.",
+        "conda.",
+        "gradle.",
+        "maven.",
+        "nuget.",
+        "deno.",
+        "composer.",
+        "pub.",
+        "node.",
+        "scoop.",
+        "homebrew.",
     ];
     if PKG_PREFIXES.iter().any(|p| lower.starts_with(p)) {
         return "packages";
     }
     const EDITOR_PREFIXES: [&str; 7] = [
-        "vscode", "electron", "jetbrains", "visualstudio", "vscodium", "xcode",
+        "vscode",
+        "electron",
+        "jetbrains",
+        "visualstudio",
+        "vscodium",
+        "xcode",
         "cocoapods",
     ];
     if EDITOR_PREFIXES.iter().any(|p| lower.starts_with(p)) {

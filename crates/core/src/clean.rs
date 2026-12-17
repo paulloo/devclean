@@ -4,8 +4,8 @@
 use crate::config::Config;
 use crate::error::{DevcleanError, Result};
 use crate::model::{
-    BatchItem, BatchStatus, BatchTotals, CandidateState, CleanBatch, ConfirmItem,
-    ItemStatus, Level, ScanReport,
+    BatchItem, BatchStatus, BatchTotals, CandidateState, CleanBatch, ConfirmItem, ItemStatus,
+    Level, ScanReport,
 };
 use crate::platform::{long_path, same_volume, volume_root};
 use crate::rules::{is_protected_component, RuleRegistry};
@@ -289,10 +289,7 @@ impl<'a> CleanService<'a> {
         if !is_safe_id(batch_id) {
             return false;
         }
-        if path
-            .components()
-            .any(|c| matches!(c, Component::ParentDir))
-        {
+        if path.components().any(|c| matches!(c, Component::ParentDir)) {
             return false;
         }
         let default_root = self.cfg.quarantine_dir().join(batch_id);
@@ -347,7 +344,10 @@ impl<'a> CleanService<'a> {
         let text = serde_json::to_string_pretty(batch)?;
         fs::write(long_path(&path), &text)?;
         let digest = format!("{:x}", Sha256::digest(text.as_bytes()));
-        fs::write(long_path(&dir.join(format!("{}.sha256", batch.batch_id))), digest)?;
+        fs::write(
+            long_path(&dir.join(format!("{}.sha256", batch.batch_id))),
+            digest,
+        )?;
         Ok(())
     }
 
@@ -542,7 +542,9 @@ impl<'a> CleanService<'a> {
         if !root.exists() {
             return Ok(0);
         }
-        let count = fs::read_dir(long_path(&root)).map(|it| it.count()).unwrap_or(0);
+        let count = fs::read_dir(long_path(&root))
+            .map(|it| it.count())
+            .unwrap_or(0);
         fs::remove_dir_all(long_path(&root))?;
         Ok(count)
     }
@@ -734,13 +736,22 @@ mod tests {
         let service = CleanService::new(&cfg, &registry);
         let batch = service.execute(&report, &["p1".into()])?;
         let quarantined = batch.items[0].quarantined_path.clone().unwrap();
-        assert!(quarantined.exists(), "quarantine holds the data before purge");
+        assert!(
+            quarantined.exists(),
+            "quarantine holds the data before purge"
+        );
 
         let purged = service.purge_batch(&batch.batch_id)?;
         assert_eq!(purged.status, BatchStatus::Purged);
         assert!(!quarantined.exists(), "purge really frees the disk space");
-        assert!(service.purge_batch(&batch.batch_id).is_err(), "no double purge");
-        assert!(service.restore_batch(&batch.batch_id).is_err(), "no restore after purge");
+        assert!(
+            service.purge_batch(&batch.batch_id).is_err(),
+            "no double purge"
+        );
+        assert!(
+            service.restore_batch(&batch.batch_id).is_err(),
+            "no restore after purge"
+        );
         Ok(())
     }
 
@@ -789,7 +800,10 @@ mod tests {
         tampered.items[0].quarantined_path = Some(outside.clone());
         service.save_batch(&tampered)?;
         assert!(service.purge_batch(&batch.batch_id).is_err());
-        assert!(outside.join("keep.txt").exists(), "unrelated data must survive");
+        assert!(
+            outside.join("keep.txt").exists(),
+            "unrelated data must survive"
+        );
         Ok(())
     }
 
@@ -818,10 +832,7 @@ mod tests {
         let cross = service
             .quarantine_root_for(Path::new(r"D:\repos\demo\node_modules"), "batch-01")
             .unwrap();
-        assert_eq!(
-            cross,
-            PathBuf::from(r"D:\.devclean-quarantine\batch-01")
-        );
+        assert_eq!(cross, PathBuf::from(r"D:\.devclean-quarantine\batch-01"));
 
         // Security gate checks for both default and per-volume quarantine roots.
         assert!(service.is_valid_quarantine_path(
@@ -841,9 +852,6 @@ mod tests {
             Path::new(r"D:\.devclean-quarantine\batch-01\..\important"),
             "batch-01"
         ));
-        assert!(!service.is_valid_quarantine_path(
-            Path::new(r"D:\important\keep"),
-            "batch-01"
-        ));
+        assert!(!service.is_valid_quarantine_path(Path::new(r"D:\important\keep"), "batch-01"));
     }
 }
