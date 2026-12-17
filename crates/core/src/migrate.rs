@@ -801,7 +801,7 @@ pub fn scan_migration_overview(cfg: &Config) -> MigrationOverview {
     }
 
     // Largest first so the biggest pain points surface immediately.
-    assets.sort_by(|a, b| b.size_bytes.cmp(&a.size_bytes));
+    assets.sort_by_key(|a| std::cmp::Reverse(a.size_bytes));
 
     let recommended_target_drive = drives
         .iter()

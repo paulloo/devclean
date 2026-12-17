@@ -290,7 +290,7 @@ pub fn scan_artifacts(
         });
     }
 
-    candidates.sort_by(|a, b| b.size_physical.cmp(&a.size_physical));
+    candidates.sort_by_key(|a| std::cmp::Reverse(a.size_physical));
     candidates.truncate(MAX_CANDIDATES);
 
     let mut warnings = Vec::new();

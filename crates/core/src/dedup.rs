@@ -185,7 +185,7 @@ pub fn scan_roots_for_duplicates(
         })
         .collect();
 
-    groups.sort_by(|a, b| b.wasted_bytes.cmp(&a.wasted_bytes));
+    groups.sort_by_key(|a| std::cmp::Reverse(a.wasted_bytes));
     let total_wasted_bytes = groups.iter().map(|g| g.wasted_bytes).sum();
 
     DuplicateModelsReport {

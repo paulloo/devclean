@@ -123,7 +123,7 @@ pub fn probe_wsl() -> WslProbeResult {
             }
         }
 
-        distros.sort_by(|a, b| b.size_bytes.cmp(&a.size_bytes));
+        distros.sort_by_key(|a| std::cmp::Reverse(a.size_bytes));
 
         if distros.is_empty() {
             WslProbeResult {

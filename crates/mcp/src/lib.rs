@@ -239,7 +239,7 @@ fn call_scan_summary(service: &AppService, args: &Value) -> std::result::Result<
         .clamp(1, 100) as usize;
     let report = service.scan().map_err(|e| e.to_string())?;
     let mut top = report.candidates.clone();
-    top.sort_by(|a, b| b.size_physical.cmp(&a.size_physical));
+    top.sort_by_key(|a| std::cmp::Reverse(a.size_physical));
     top.truncate(limit);
 
     Ok(json!({
@@ -281,7 +281,7 @@ fn call_list_ai_bloat(service: &AppService) -> std::result::Result<Value, String
         .into_iter()
         .filter(|c| is_ai_rule(&c.rule_id))
         .collect();
-    items.sort_by(|a, b| b.size_physical.cmp(&a.size_physical));
+    items.sort_by_key(|a| std::cmp::Reverse(a.size_physical));
     let total_physical: u64 = items.iter().map(|c| c.size_physical).sum();
 
     Ok(json!({
