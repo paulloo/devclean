@@ -1,0 +1,18 @@
+name = "devclean-license-worker"
+main = "src/index.ts"
+compatibility_date = "2025-01-01"
+
+[vars]
+# Use Resend's built-in onboarding sender for instant testing; switch to your
+# verified domain (e.g. "DevClean <license@yourdomain.com>") after DNS setup.
+FROM_EMAIL = "DevClean <license@dabang.dev>"
+PRO_VALID_DAYS = "365"
+PRO_MAX_DEVICES = "3"
+TEAM_MAX_DEVICES = "10"
+
+# Set sensitive secrets via `wrangler secret put <NAME>`:
+#   ED25519_SECRET_KEY      (32-byte hex from `devclean license keygen`)
+#   RESEND_API_KEY          (from resend.com, free 3,000 emails/month)
+#   CREEM_WEBHOOK_SECRET    (from Creem Dashboard -> Webhooks)
+#   GUMROAD_SELLER_ID       (from Gumroad Settings -> Advanced -> Ping)
+#   AFDIAN_WEBHOOK_TOKEN    (optional random query token for /webhooks/afdian?token=...)

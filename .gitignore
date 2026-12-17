@@ -10,3 +10,6 @@ Thumbs.db
 video
 apps/ui/node_modules/
 apps/ui/dist/
+services/license-worker/node_modules/
+services/license-worker/.dev.vars
+services/license-worker/.wrangler/

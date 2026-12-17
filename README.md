@@ -1,88 +1,158 @@
-<p align="left">
-  <img src="design/logo.svg" alt="DevClean Logo" width="64" height="64" />
-</p>
+<div align="center">
 
 # DevClean
 
-**AI 时代开发者的安全磁盘治理驾驶舱（Safe Disk Governance for AI-Native Developers）**
+**Safe Disk Governance Cockpit for AI-Native Developers**
 
-> 看得懂你的代码栈与 AI Agent，敢清、敢搬、能撤、不坏环境。
+[English](README.md) | [简体中文](README.zh-CN.md)
 
-DevClean 是一个基于 **Rust + Tauri v2** 构建的开源开发者磁盘治理工具（Desktop Cockpit + CLI + Read-Only MCP Server）。不同于激进的黑盒清理软件，DevClean 把**可逆性、硬保护与透明代价**作为不可妥协的工程底线。
+[![License: MIT](https://img.shields.io/badge/License-MIT-10B981.svg)](LICENSE)
+[![Rust](https://img.shields.io/badge/Rust-1.85%2B-orange.svg)](rust-toolchain.toml)
+[![Platforms](https://img.shields.io/badge/Platforms-Windows%20%7C%20macOS%20%7C%20Linux-blue.svg)](#quick-start)
 
----
+<br/>
 
-## 核心能力
+<img src="design/devclean-pro-cover.jpg" alt="DevClean Pro — Safe Disk Governance for AI Developers" width="820" />
 
-- **开发者重资产无损搬家引擎（NTFS Directory Junction）**：一键将 C 盘的 HuggingFace、Ollama、ModelScope、LM Studio、PyTorch、pnpm、Cargo、Rustup、uv、Gradle、Maven、NuGet、Go mod、Conda、Android SDK、VS Code / Cursor 工作区无损迁至 D/E 盘，免 UAC、零数据丢失、带 SHA-256 校验清单与一键回迁。
-- **高密度极客驾驶舱 UI**：暗黑曜石精密仪表盘，集成 **Orbital HUD 双环实时水位计**、**NTFS Junction 实时数据流管线**、**`Ctrl+K` 极客指令面板**、**近 30 天本地趋势曲线**与滑出式规则设置抽屉。
-- **L1 / L2 / L3 硬分级与同卷隔离区**：默认移入同卷隔离区（毫秒级原子移动，零拷贝），先落盘 SHA-256 清单再移动；支持整批撤销，确认后手动 `PURGE` 才永久释放。
-- **AI Agent 只读 MCP Server**：内置 5 个严格只读 MCP 工具（`devclean_scan_summary`、`devclean_list_ai_bloat`、`devclean_inspect_projects`、`devclean_probe_environments`、`devclean_inspect_migration`），供 Claude Code / Cursor / Antigravity 直接诊断。
-- **脱敏 AI 磁盘体检战报卡**：一键导出不含任何用户名与路径的高清 PNG 战报图或 CLI 文本战报（`devclean report`）。
+</div>
 
----
+> **Understands your code stack and AI Agents — clean safely, migrate losslessly, roll back anytime, never break your environment.**
 
-## 五条安全宪章
-
-1. **绝不直接永久删除**：所有清理必经同卷隔离区与 SHA-256 清单，支持整批一键撤销。
-2. **L3 硬保护不可绕过**：`.git`、`.env`、IDE 配置、`state.vscdb`、AI 会话记录、Skills 与凭据由代码级硬保护，远程规则包无法削弱。
-3. **不虚报释放体积**：区分逻辑占用与物理去重释放体积（针对 pnpm 硬链接做 file identity 去重），并明示重建代价。
-4. **不提权、不杀进程**：检测到运行中进程锁只拦截并提示；WSL2 / Docker 仅做只读盘点与命令引导。
-5. **零隐私上传与规则验签**：路径、项目名与文件内容永不离开本机；在线规则包强制 Ed25519 验签。
+DevClean is an open-core, local-first disk governance cockpit built with **Rust + Tauri v2 + React** (Desktop Cockpit + CLI + Read-Only MCP Server). Unlike aggressive black-box cleaners, DevClean treats **reversibility, hard protections, and transparent rebuild costs** as non-negotiable engineering boundaries.
 
 ---
 
-## Monorepo 结构
+## Core Capabilities
 
-- `crates/core` (`devclean-core`)：核心引擎（扫描、无损搬家引擎、同卷隔离区、项目与孤儿 Worktree、WSL2/Docker 只读探测、本地趋势、Ed25519 验签）
-- `crates/mcp` (`devclean-mcp`)：只读 MCP Server（JSON-RPC 2.0 over stdio，5 个诊断工具）
-- `apps/cli` (`devclean-cli`)：命令行工具（支持 `--json`、`migrate`、`report`、`mcp`）
-- `apps/desktop` (`devclean-app`)：Tauri v2 桌面客户端（已配置 Windows MSI / NSIS 打包）
-- `apps/ui`：零外部 CDN、严格 CSP 的极客驾驶舱前端
-- `video/`：基于 Stitch 设计稿构建的 Remotion 产品演示视频工程
-- `skills/devclean/SKILL.md`：AI Agent Skill 定义
-- `docs/`：[架构设计](docs/ARCHITECTURE.md) | [产品与商业化规划](docs/PRODUCT_STRATEGY.md)
+- **Lossless Migration Engine (NTFS Directory Junction / POSIX Symlink)**  
+  Move multi-gigabyte developer and AI assets off your system drive (`C:` / `/`) to a secondary drive or external SSD **without deleting a single byte**: HuggingFace, Ollama, ModelScope, LM Studio, PyTorch, pnpm, Cargo, Rustup, uv, Gradle, Maven, NuGet, Go mod, Conda, Android SDK, Xcode `DerivedData`, `CoreSimulator`, and VS Code / Cursor workspaces. Runs without UAC, persists SHA-256 verified manifests, blocks running process locks without killing apps, and supports **1-click lossless rollback**.
+- **High-Tech Precision Cockpit UI**  
+  Obsidian-carbon dark engineering telemetry interface featuring an **Orbital HUD** real-time drive gauge, live **Junction Data-Conduit** flow, **`Ctrl+K` Command Palette**, **30-day local growth trend**, and a slide-over rules & settings drawer. Zero external CDNs, strict offline Tauri CSP.
+- **L1 / L2 / L3 Risk Tiers & Per-Volume Quarantine**  
+  Every cleanup defaults to an atomic, zero-copy move into a **per-volume quarantine** backed by a SHA-256 manifest. Roll back an entire batch in one click; disk space is permanently reclaimed only when you explicitly type `PURGE`.
+- **Read-Only MCP Server for AI Agents**  
+  Exposes 5 strictly read-only MCP tools over stdio (`devclean_scan_summary`, `devclean_list_ai_bloat`, `devclean_inspect_projects`, `devclean_probe_environments`, `devclean_inspect_migration`) so Claude Code, Cursor, Codex, or Antigravity can diagnose disk bloat safely without ever executing destructive commands.
+- **System Tray & Low-Disk Sentinel**  
+  Optional lightweight tray residence with periodic read-only disk monitoring. Alerts gently when free space drops below your configured threshold — never silently deletes files.
+- **Desensitized AI Disk Health Report Card**  
+  Export a zero-PII, zero-path PNG report card from the desktop app or run `devclean report` in the CLI to share your reclaimed gigabytes safely.
 
 ---
 
-## 快速开始
+## Five Safety Charters
 
-需要 Rust 1.85+（仓库已提供 `rust-toolchain.toml`）：
+1. **Never Permanently Delete by Default**: All cleanups move atomically to a per-volume quarantine with a SHA-256 manifest; full batch rollback is always one click away.
+2. **Unbypassable L3 Hard Protections**: `.git`, `.env`, IDE configs, `state.vscdb`, `Local Storage`, `IndexedDB`, AI chat histories, `skills/`, `CLAUDE.md`, `AGENTS.md`, `mcp.json`, and credentials are protected in Rust code — remote rulesets cannot weaken them.
+3. **Honest Space Accounting**: Distinguishes logical size from deduplicated physical release (e.g., pnpm hard links via OS file identity) and surfaces rebuild costs before you act.
+4. **No Silent Escalation, No Process Killing**: Running IDE/Agent process locks block cleanup/migration safely instead of force-killing your tools. WSL2 VHDX compaction and Docker pruning are read-only probes with official command guidance.
+5. **Zero Cloud Telemetry & Signed Rulesets**: File paths, project names, and contents never leave your machine. Online ruleset updates require Ed25519 signature verification.
+
+---
+
+## Quick Start
+
+### Download Prebuilt Installers
+Grab the latest Windows (`.msi` / `.exe`), macOS Universal (`.dmg`), Linux (`.AppImage`), or standalone CLI binary from **[GitHub Releases](https://github.com/paulloo/devclean/releases)**.
+
+### Build from Source
+Requires Rust 1.85+ and Node.js 20+:
 
 ```bash
-# 运行全部单元测试
+# Run full workspace unit tests
 cargo test --workspace
 
-# 扫描 C/D 盘与可无损搬家重资产 / 执行搬家 / 一键回迁
-cargo run -p devclean-cli -- migrate list
-cargo run -p devclean-cli -- migrate run hf_cache --to D:
-cargo run -p devclean-cli -- migrate rollback <migration_id>
+# Build the React cockpit bundle
+npm --prefix apps/ui install
+npm --prefix apps/ui run build
 
-# 只读扫描 / 环境探测 / 孤儿 Worktree / 生成脱敏战报
-cargo run -p devclean-cli -- scan
-cargo run -p devclean-cli -- env
-cargo run -p devclean-cli -- projects --worktrees-only
-cargo run -p devclean-cli -- report
-
-# 启动只读 MCP Server（供 AI Agent 接入）
-cargo run -p devclean-cli -- mcp
-
-# 启动桌面端驾驶舱
+# Launch the Desktop Cockpit
 cargo run -p devclean-app
 ```
 
-### 预览或渲染 Remotion 产品演示视频
+### CLI Commands
 
 ```bash
-cd video
-npm install
-npm run dev    # 打开 Remotion Studio 实时预览
-npm run build  # 渲染 out/devclean-walkthrough.mp4
+# Inspect drives & heavy developer/AI assets eligible for lossless migration
+devclean migrate list
+devclean migrate run hf_cache --to D:
+devclean migrate rollback <migration_id>
+
+# Read-only cache scan, WSL2/Docker probe, orphan Git worktrees, and desensitized report
+devclean scan
+devclean env
+devclean projects --worktrees-only
+devclean report
+
+# Pro Deep Governance: detect duplicate 64MB+ local AI model weights (GGUF / Safetensors)
+devclean dedup
+
+# Offline Ed25519 Pro/Team license management
+devclean license status
+devclean license activate "<DEVCLEAN-...>"
+
+# Start the read-only MCP Server over stdio
+devclean mcp
+```
+
+### Connect to Claude Code / Cursor / Antigravity (MCP)
+
+Add DevClean to your MCP configuration:
+
+```json
+{
+  "mcpServers": {
+    "devclean": {
+      "command": "devclean",
+      "args": ["mcp"]
+    }
+  }
+}
 ```
 
 ---
 
-## 安全模型与许可
+## Open-Core Editions & Pro License {#pro}
 
-- 安全设计详情见 [SECURITY.md](SECURITY.md)
-- 开源许可：MIT License
+DevClean follows a transparent **Open-Core** model: the core safety engine, L1/L2/L3 cleanup, quarantine rollback, 17+ preset lossless migrations, CLI, and read-only MCP server are **100% open source (MIT) and free forever**.
+
+| Capability | Community (Free · MIT) | Pro ($29 One-Time) | Team ($79 / seat / yr) |
+| :--- | :---: | :---: | :---: |
+| L1/L2/L3 Safe Cleanup & Per-Volume Quarantine | Included | Included | Included |
+| 17+ Preset Dev & AI Lossless Migrations | Included | Included | Included |
+| CLI, Read-Only MCP Server & Desensitized Report Card | Included | Included | Included |
+| **Duplicate AI Model Weight Detector (Full Paths)** | Summary only | **Included** | **Included** |
+| **Custom Directory Lossless Migration** | — | **Included** | **Included** |
+| **Windows + macOS Multi-Device License** | 1 device | **Up to 3 devices** | **Seat-based** |
+| **100% Offline Ed25519 License (No Account/Login)** | — | **Included** | **Included** |
+| **Enterprise Self-Signed Ruleset & Audit Export** | — | — | **Included** |
+
+- **Perpetual Fallback**: Pro is a **one-time purchase** that includes 1 full year of updates. Versions released within your update window remain usable forever — no recurring subscription lock-in.
+
+### How to Activate Pro {#activate-pro}
+
+1. After purchase, your offline Ed25519 license key (`DEVCLEAN-...`) is emailed automatically from `license@dabang.dev`.
+2. Open DevClean → click **Settings (规则库 / 设置)** at the bottom-left → paste your key under **Pro / Team Offline License** → click **Activate** (100% offline cryptographic verification).
+3. Or activate via CLI: `devclean license activate "<YOUR_KEY>"`.
+
+### Refund Policy & Support
+- **14-day no-questions-asked refund**: email **license@dabang.dev** with your order ID for a full refund.
+- Bug reports and feature requests: [GitHub Issues](https://github.com/paulloo/devclean/issues).
+
+---
+
+## Monorepo Layout
+
+- `crates/core` (`devclean-core`): Core Rust domain engine (scanning, lossless migration, per-volume quarantine, duplicate model detector, orphan Git worktrees, WSL2/Docker probes, local trends, Ed25519 verification).
+- `crates/mcp` (`devclean-mcp`): Strictly read-only MCP Server (JSON-RPC 2.0 over stdio, 5 tools).
+- `apps/cli` (`devclean-cli`): Cross-platform CLI with `--json` output, `migrate`, `dedup`, `report`, `license`, and `mcp`.
+- `apps/desktop` (`devclean-app`): Tauri v2 desktop host with native system tray and low-disk sentinel.
+- `apps/ui`: Offline-first React 18 + Vite 6 + TypeScript cockpit UI.
+- `services/license-worker`: Zero-cost Cloudflare Worker for automated Ed25519 license issuance (Creem / Gumroad / Afdian).
+- `skills/devclean/SKILL.md`: Agent Skill specification.
+- `docs/`: [Architecture](docs/ARCHITECTURE.md) | [Product Strategy](docs/PRODUCT_STRATEGY.md) | [Security Policy](SECURITY.md)
+
+---
+
+## License
+
+MIT License — see [LICENSE](LICENSE) and [SECURITY.md](SECURITY.md).
