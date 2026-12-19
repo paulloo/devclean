@@ -113,6 +113,37 @@ pub struct MigrationOverview {
     pub recommended_target_drive: Option<String>,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum MigrationHealthStatus {
+    Healthy,
+    TargetOffline,
+    LinkMissing,
+    LinkReplaced,
+    TargetMismatch,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct MigrationHealthEntry {
+    pub migration_id: String,
+    pub asset_id: String,
+    pub asset_name: String,
+    pub source_path: String,
+    pub target_path: String,
+    pub bytes_migrated: u64,
+    pub status: MigrationHealthStatus,
+    pub can_auto_repair: bool,
+    pub detail: String,
+}
+
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+pub struct MigrationHealthReport {
+    pub total_active: usize,
+    pub healthy_count: usize,
+    pub issue_count: usize,
+    pub entries: Vec<MigrationHealthEntry>,
+}
+
 struct KnownAssetSpec {
     id: &'static str,
     name: &'static str,
@@ -1045,6 +1076,175 @@ pub fn recover_interrupted_migration(
     Ok(manifest)
 }
 
+/// Inspect every active (`Migrated`) NTFS Junction / POSIX symlink manifest and
+/// detect offline external drives, missing links, or links overwritten by app updates.
+pub fn check_migration_health(cfg: &Config) -> MigrationHealthReport {
+    let active: Vec<MigrationManifest> = load_manifests(cfg)
+        .into_iter()
+        .filter(|m| m.state == "Migrated")
+        .collect();
+
+    let entries: Vec<MigrationHealthEntry> = active.iter().map(evaluate_migration_health).collect();
+    let total_active = entries.len();
+    let healthy_count = entries
+        .iter()
+        .filter(|e| e.status == MigrationHealthStatus::Healthy)
+        .count();
+    let issue_count = total_active.saturating_sub(healthy_count);
+
+    MigrationHealthReport {
+        total_active,
+        healthy_count,
+        issue_count,
+        entries,
+    }
+}
+
+fn evaluate_migration_health(m: &MigrationManifest) -> MigrationHealthEntry {
+    let source = PathBuf::from(&m.source_path);
+    let target = PathBuf::from(&m.target_path);
+    let target_online = target.is_dir();
+
+    let (status, can_auto_repair, detail) = match fs::symlink_metadata(&source) {
+        Ok(meta) if platform::is_reparse_point(&meta) => {
+            if !target_online {
+                (
+                    MigrationHealthStatus::TargetOffline,
+                    false,
+                    "目标盘或外接存储当前离线，接入后将自动恢复访问".into(),
+                )
+            } else {
+                let src_canon = fs::canonicalize(&source).ok();
+                let dst_canon = fs::canonicalize(&target).ok();
+                if src_canon.is_some() && src_canon == dst_canon {
+                    (
+                        MigrationHealthStatus::Healthy,
+                        false,
+                        "联接正常，指向目标存储".into(),
+                    )
+                } else {
+                    (
+                        MigrationHealthStatus::TargetMismatch,
+                        true,
+                        "联接指向与清单记录不一致，可一键重新绑定".into(),
+                    )
+                }
+            }
+        }
+        Ok(meta) if meta.is_dir() => {
+            let is_empty = fs::read_dir(&source)
+                .map(|mut rd| rd.next().is_none())
+                .unwrap_or(false);
+            if !target_online {
+                (
+                    MigrationHealthStatus::LinkReplaced,
+                    false,
+                    "原路径已被重建为普通目录，且目标存储当前离线".into(),
+                )
+            } else if is_empty {
+                (
+                    MigrationHealthStatus::LinkReplaced,
+                    true,
+                    "原路径被应用更新覆盖为空目录，可一键恢复无损联接".into(),
+                )
+            } else {
+                (
+                    MigrationHealthStatus::LinkReplaced,
+                    false,
+                    "原路径被应用重建为非空目录，为防数据丢失需先手工合并后再修复".into(),
+                )
+            }
+        }
+        _ => {
+            if target_online {
+                (
+                    MigrationHealthStatus::LinkMissing,
+                    true,
+                    "目标数据完好但原路径联接缺失，可一键重建联接".into(),
+                )
+            } else {
+                (
+                    MigrationHealthStatus::TargetOffline,
+                    false,
+                    "原路径联接缺失且目标盘离线，请先接入目标存储".into(),
+                )
+            }
+        }
+    };
+
+    MigrationHealthEntry {
+        migration_id: m.id.clone(),
+        asset_id: m.asset_id.clone(),
+        asset_name: m.asset_name.clone(),
+        source_path: m.source_path.clone(),
+        target_path: m.target_path.clone(),
+        bytes_migrated: m.bytes_migrated,
+        status,
+        can_auto_repair,
+        detail,
+    }
+}
+
+/// Pro 1-click link repair for an active migration whose target directory is
+/// intact on disk, while the junction/symlink at `source_path` is missing,
+/// mismatched, or replaced by an empty folder.
+pub fn repair_migration_link(cfg: &Config, migration_id: &str) -> Result<MigrationHealthEntry> {
+    let manifest = load_manifest_by_id(cfg, migration_id)?;
+    let expected_hash = compute_manifest_hash(&manifest);
+    if expected_hash != manifest.sha256 {
+        return Err(DevcleanError::Manifest(
+            "搬家清单 SHA-256 校验失败，已中止联接修复".into(),
+        ));
+    }
+    if manifest.state != "Migrated" {
+        return Err(DevcleanError::Migration(format!(
+            "该清单状态为 {}，无需修复联接",
+            manifest.state
+        )));
+    }
+
+    let source = PathBuf::from(&manifest.source_path);
+    let target = PathBuf::from(&manifest.target_path);
+    if !target.is_dir() {
+        return Err(DevcleanError::Migration(format!(
+            "目标目录当前不可访问（可能外接盘未连接）: {}",
+            target.display()
+        )));
+    }
+
+    match fs::symlink_metadata(&source) {
+        Ok(meta) if platform::is_reparse_point(&meta) => {
+            let src_canon = fs::canonicalize(&source).ok();
+            let dst_canon = fs::canonicalize(&target).ok();
+            if src_canon.is_some() && src_canon == dst_canon {
+                return Ok(evaluate_migration_health(&manifest));
+            }
+            remove_directory_junction(&source)?;
+        }
+        Ok(meta) if meta.is_dir() => {
+            // fs::remove_dir only succeeds when the directory is strictly empty.
+            fs::remove_dir(&source).map_err(|_| {
+                DevcleanError::UnsafeOperation(
+                    "安全拦截：原路径已被应用写入新文件，拒绝覆盖，请先手动合并内容".into(),
+                )
+            })?;
+        }
+        Ok(_) => {
+            return Err(DevcleanError::UnsafeOperation(
+                "安全拦截：原路径存在普通文件，拒绝覆盖".into(),
+            ));
+        }
+        Err(_) => {
+            if let Some(parent) = source.parent() {
+                fs::create_dir_all(parent)?;
+            }
+        }
+    }
+
+    create_directory_junction(&source, &target)?;
+    Ok(evaluate_migration_health(&manifest))
+}
+
 fn is_forbidden_custom_source(path: &Path) -> bool {
     let norm = path
         .to_string_lossy()
@@ -1843,5 +2043,50 @@ devfs                  200       200         0   100%   /dev
         save_cached_overview(&cfg, &sample);
         let loaded = load_cached_migration_overview(&cfg).unwrap();
         assert_eq!(loaded.total_migratable_bytes, 1024 * 1024 * 500);
+    }
+
+    #[test]
+    fn migration_health_check_detects_missing_and_repairs_link() {
+        let tmp = tempdir().unwrap();
+        let cfg = test_config(tmp.path());
+        let src = tmp.path().join("src_health");
+        let dst = tmp.path().join("dst_health");
+        fs::create_dir_all(&src).unwrap();
+        fs::write(src.join("weights.bin"), b"data-ok").unwrap();
+
+        let manifest =
+            execute_transactional_migration(&cfg, "h1", "Health Asset", &src, &dst, 7, 1, None)
+                .unwrap();
+
+        // Initially healthy.
+        let report = check_migration_health(&cfg);
+        assert_eq!(report.total_active, 1);
+        assert_eq!(report.healthy_count, 1);
+        assert_eq!(report.issue_count, 0);
+        assert_eq!(report.entries[0].status, MigrationHealthStatus::Healthy);
+
+        // Simulate missing junction.
+        remove_directory_junction(&src).unwrap();
+        let broken = check_migration_health(&cfg);
+        assert_eq!(broken.issue_count, 1);
+        assert_eq!(broken.entries[0].status, MigrationHealthStatus::LinkMissing);
+        assert!(broken.entries[0].can_auto_repair);
+
+        // 1-click repair restores link and transparent reads.
+        let repaired = repair_migration_link(&cfg, &manifest.id).unwrap();
+        assert_eq!(repaired.status, MigrationHealthStatus::Healthy);
+        assert_eq!(fs::read(src.join("weights.bin")).unwrap(), b"data-ok");
+
+        // Simulate app update replacing junction with a NON-EMPTY dir -> must refuse auto-repair.
+        remove_directory_junction(&src).unwrap();
+        fs::create_dir_all(&src).unwrap();
+        fs::write(src.join("new_file.txt"), b"do-not-lose").unwrap();
+        let replaced = check_migration_health(&cfg);
+        assert_eq!(
+            replaced.entries[0].status,
+            MigrationHealthStatus::LinkReplaced
+        );
+        assert!(!replaced.entries[0].can_auto_repair);
+        assert!(repair_migration_link(&cfg, &manifest.id).is_err());
     }
 }

@@ -22,24 +22,77 @@ export interface LicenseStatus {
   holder: string | null;
   max_devices: number;
   expires_at: string | null;
+  perpetual_fallback?: boolean;
   note: string;
 }
 
+export interface DuplicateModelCopy {
+  provider: string;
+  path: string;
+  file_name: string;
+  size_bytes: number;
+  volume?: string;
+  modified_at?: string | null;
+  already_linked?: boolean;
+  same_volume_as_primary?: boolean;
+}
+
+export interface DuplicateModelGroup {
+  fingerprint: string;
+  model_label?: string;
+  quantization?: string | null;
+  recommended_primary_path?: string;
+  size_bytes: number;
+  wasted_bytes: number;
+  same_volume_reclaimable_bytes?: number;
+  copies: DuplicateModelCopy[];
+}
+
 export interface DuplicateModelsReport {
-  groups: Array<{
-    fingerprint: string;
-    size_bytes: number;
-    wasted_bytes: number;
-    copies: Array<{
-      provider: string;
-      path: string;
-      file_name: string;
-      size_bytes: number;
-    }>;
-  }>;
+  groups: DuplicateModelGroup[];
   total_wasted_bytes: number;
+  total_reclaimable_same_volume_bytes?: number;
   files_scanned: number;
   roots_scanned?: string[];
+  paths_redacted?: boolean;
+}
+
+export interface DedupManifest {
+  id: string;
+  model_label: string;
+  primary_path: string;
+  linked_paths: string[];
+  file_size_bytes: number;
+  bytes_reclaimed: number;
+  full_sha256: string;
+  created_at: string;
+  state: 'InProgress' | 'Linked' | 'RolledBack' | string;
+}
+
+export type MigrationHealthStatus =
+  | 'healthy'
+  | 'target_offline'
+  | 'link_missing'
+  | 'link_replaced'
+  | 'target_mismatch';
+
+export interface MigrationHealthEntry {
+  migration_id: string;
+  asset_id: string;
+  asset_name: string;
+  source_path: string;
+  target_path: string;
+  bytes_migrated: number;
+  status: MigrationHealthStatus;
+  can_auto_repair: boolean;
+  detail: string;
+}
+
+export interface MigrationHealthReport {
+  total_active: number;
+  healthy_count: number;
+  issue_count: number;
+  entries: MigrationHealthEntry[];
 }
 
 export interface CliInstallStatus {

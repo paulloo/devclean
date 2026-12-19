@@ -102,6 +102,10 @@ impl Config {
         self.data_dir.join("migrations")
     }
 
+    pub fn dedup_manifests_dir(&self) -> PathBuf {
+        self.data_dir.join("dedup-manifests")
+    }
+
     pub fn telemetry_queue_path(&self) -> PathBuf {
         self.data_dir.join("telemetry-queue.jsonl")
     }

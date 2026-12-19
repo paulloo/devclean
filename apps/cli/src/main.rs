@@ -96,10 +96,19 @@ enum Commands {
     },
     /// Generate a privacy-safe, desensitized disk health share card (zero paths or PII)
     Report,
-    /// Pro Deep Governance: detect duplicate local AI model weights (GGUF/Safetensors)
+    /// Pro Deep Governance: detect & losslessly hardlink duplicate local AI model weights
     Dedup {
         #[arg(long)]
         json: bool,
+        /// Pro: losslessly hardlink same-volume copies for the given duplicate fingerprint
+        #[arg(long)]
+        apply: Option<String>,
+        /// List persisted lossless hardlink deduplication manifests
+        #[arg(long)]
+        manifests: bool,
+        /// Roll back a deduplication manifest by ID back to independent physical files
+        #[arg(long)]
+        rollback: Option<String>,
     },
     /// Offline Ed25519 Pro/Team license management
     License {
@@ -154,6 +163,13 @@ enum MigrateAction {
     },
     /// Roll back a migrated asset by manifest ID back to its original path
     Rollback { migration_id: String },
+    /// Inspect NTFS Junction / POSIX symlink health for all active migrations
+    Health {
+        #[arg(long)]
+        json: bool,
+    },
+    /// Repair a missing or overwritten empty junction/symlink by manifest ID
+    Repair { migration_id: String },
 }
 
 fn main() -> Result<()> {
@@ -552,6 +568,34 @@ fn main() -> Result<()> {
                     manifest.asset_name, manifest.source_path, manifest.state
                 );
             }
+            MigrateAction::Health { json } => {
+                let report = service.check_migration_health();
+                if json {
+                    println!("{}", serde_json::to_string_pretty(&report)?);
+                } else {
+                    println!(
+                        "active migrations: {} | healthy: {} | issues: {}",
+                        report.total_active, report.healthy_count, report.issue_count
+                    );
+                    for entry in &report.entries {
+                        println!(
+                            "  [{:?}] {} ({}) — {} [id={}]",
+                            entry.status,
+                            entry.asset_name,
+                            human(entry.bytes_migrated),
+                            entry.detail,
+                            entry.migration_id
+                        );
+                    }
+                }
+            }
+            MigrateAction::Repair { migration_id } => {
+                let entry = service.repair_migration_link(&migration_id)?;
+                println!(
+                    "repaired {} ({}) -> status={:?}",
+                    entry.asset_name, entry.source_path, entry.status
+                );
+            }
         },
         Commands::Report => {
             let overview = service.migration_overview();
@@ -584,27 +628,108 @@ fn main() -> Result<()> {
             println!("==========================================");
             println!("  Powered by DevClean · SHA-256 校验 · 可回滚");
         }
-        Commands::Dedup { json } => {
-            let report = service.scan_duplicate_models();
-            if json {
-                println!("{}", serde_json::to_string_pretty(&report)?);
-            } else {
-                println!(
-                    "scanned {} files | {} duplicate groups | wasted {}",
-                    report.files_scanned,
-                    report.groups.len(),
-                    human(report.total_wasted_bytes)
-                );
-                for g in &report.groups {
+        Commands::Dedup {
+            json,
+            apply,
+            manifests,
+            rollback,
+        } => {
+            if let Some(manifest_id) = rollback {
+                let m = service.rollback_dedup(&manifest_id)?;
+                if json {
+                    println!("{}", serde_json::to_string_pretty(&m)?);
+                } else {
                     println!(
-                        "  [{}] each {} | wasted {} ({} copies)",
-                        g.fingerprint,
-                        human(g.size_bytes),
-                        human(g.wasted_bytes),
-                        g.copies.len()
+                        "rolled back dedup {} ({}) -> state={}",
+                        m.id, m.model_label, m.state
                     );
-                    for c in &g.copies {
-                        println!("    - [{}] {}", c.provider, c.path);
+                }
+            } else if manifests {
+                let list = service.dedup_manifests();
+                if json {
+                    println!("{}", serde_json::to_string_pretty(&list)?);
+                } else {
+                    println!("{} dedup manifests", list.len());
+                    for m in &list {
+                        println!(
+                            "  [{}] {} | reclaimed {} ({} linked) | id={}",
+                            m.state,
+                            m.model_label,
+                            human(m.bytes_reclaimed),
+                            m.linked_paths.len(),
+                            m.id
+                        );
+                    }
+                }
+            } else if let Some(fp) = apply {
+                let report = service.scan_duplicate_models();
+                let group = report
+                    .groups
+                    .iter()
+                    .find(|g| g.fingerprint.starts_with(fp.trim()))
+                    .ok_or_else(|| {
+                        anyhow::anyhow!("no duplicate model group matching fingerprint '{fp}'")
+                    })?;
+                if report.paths_redacted || group.recommended_primary_path.is_empty() {
+                    anyhow::bail!("DevClean Pro license is required to execute lossless hardlink deduplication");
+                }
+                let targets: Vec<PathBuf> = group
+                    .copies
+                    .iter()
+                    .filter(|c| {
+                        c.path != group.recommended_primary_path
+                            && c.same_volume_as_primary
+                            && !c.already_linked
+                    })
+                    .map(|c| PathBuf::from(&c.path))
+                    .collect();
+                let m = service.deduplicate_model_group(
+                    &PathBuf::from(&group.recommended_primary_path),
+                    &targets,
+                    &group.model_label,
+                )?;
+                if json {
+                    println!("{}", serde_json::to_string_pretty(&m)?);
+                } else {
+                    println!(
+                        "losslessly linked {} copies of {} | reclaimed {} | manifest={}",
+                        m.linked_paths.len(),
+                        m.model_label,
+                        human(m.bytes_reclaimed),
+                        m.id
+                    );
+                }
+            } else {
+                let report = service.scan_duplicate_models();
+                if json {
+                    println!("{}", serde_json::to_string_pretty(&report)?);
+                } else {
+                    println!(
+                        "scanned {} files | {} duplicate groups | wasted {} (same-volume hardlink reclaimable: {})",
+                        report.files_scanned,
+                        report.groups.len(),
+                        human(report.total_wasted_bytes),
+                        human(report.total_reclaimable_same_volume_bytes)
+                    );
+                    for g in &report.groups {
+                        let quant = g
+                            .quantization
+                            .as_deref()
+                            .map(|q| format!(" [{q}]"))
+                            .unwrap_or_default();
+                        println!(
+                            "  [{}] {}{} | each {} | wasted {} | same-vol {} ({} copies)",
+                            g.fingerprint,
+                            g.model_label,
+                            quant,
+                            human(g.size_bytes),
+                            human(g.wasted_bytes),
+                            human(g.same_volume_reclaimable_bytes),
+                            g.copies.len()
+                        );
+                        for c in &g.copies {
+                            println!("    - [{} | {}] {}", c.provider, c.volume, c.path);
+                        }
                     }
                 }
             }

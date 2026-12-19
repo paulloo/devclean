@@ -41,6 +41,10 @@ pub struct LicenseStatus {
     pub holder: Option<String>,
     pub max_devices: u32,
     pub expires_at: Option<DateTime<Utc>>,
+    /// True when the 1-year update window has elapsed, but this binary was built
+    /// within the covered window so perpetual fallback rights keep Pro active.
+    #[serde(default)]
+    pub perpetual_fallback: bool,
     pub note: String,
 }
 
@@ -52,9 +56,18 @@ impl Default for LicenseStatus {
             holder: None,
             max_devices: 1,
             expires_at: None,
+            perpetual_fallback: false,
             note: "开源社区版 · 核心安全引擎永久免费".into(),
         }
     }
+}
+
+/// Compile-time build timestamp used for perpetual fallback license checks.
+pub fn app_build_time() -> DateTime<Utc> {
+    option_env!("DEVCLEAN_BUILD_UNIX")
+        .and_then(|s| s.parse::<i64>().ok())
+        .and_then(|ts| DateTime::from_timestamp(ts, 0))
+        .unwrap_or_else(Utc::now)
 }
 
 pub fn license_file_path(cfg: &Config) -> PathBuf {
@@ -124,7 +137,21 @@ pub fn sign_license(payload: &LicensePayload, secret_hex: &str) -> Result<String
 }
 
 /// Verify an offline license key string against an Ed25519 public key (32-byte hex).
+///
+/// Perpetual fallback contract:
+/// - If `expires_at` is set, the license unlocks every DevClean binary built on
+///   or before `expires_at` **forever** (even after `Utc::now() > expires_at`).
+/// - Only newer binaries built *after* `expires_at` require renewing the update window.
 pub fn verify_license_key(key: &str, pubkey_hex: &str) -> Result<LicenseStatus> {
+    verify_license_key_at(key, pubkey_hex, app_build_time(), Utc::now())
+}
+
+pub fn verify_license_key_at(
+    key: &str,
+    pubkey_hex: &str,
+    build_time: DateTime<Utc>,
+    now: DateTime<Utc>,
+) -> Result<LicenseStatus> {
     let trimmed = key.trim();
     let body = trimmed
         .strip_prefix("DEVCLEAN-")
@@ -155,23 +182,40 @@ pub fn verify_license_key(key: &str, pubkey_hex: &str) -> Result<LicenseStatus> 
         .map_err(|_| DevcleanError::UnsafeOperation("授权码 Ed25519 签名校验失败".into()))?;
 
     let payload: LicensePayload = serde_json::from_slice(&payload_bytes)?;
+    let mut perpetual_fallback = false;
     if let Some(exp) = payload.expires_at {
-        if Utc::now() > exp {
+        if build_time > exp {
             return Ok(LicenseStatus {
                 tier: LicenseTier::Community,
                 active: false,
                 holder: Some(payload.holder),
                 max_devices: payload.max_devices,
                 expires_at: Some(exp),
-                note: "授权已过更新期（历史版本仍可永久使用）".into(),
+                perpetual_fallback: false,
+                note: "此版本构建于授权更新期之后；更新期内的历史版本仍可永久使用".into(),
             });
+        }
+        if now > exp {
+            perpetual_fallback = true;
         }
     }
 
-    let note = match payload.tier {
-        LicenseTier::Pro => format!("Pro 专业版已激活 · 授权给 {}", payload.holder),
-        LicenseTier::Team => format!("Team 团队版已激活 · 授权给 {}", payload.holder),
-        LicenseTier::Community => "开源社区版".into(),
+    let note = match (payload.tier, perpetual_fallback) {
+        (LicenseTier::Pro, true) => {
+            format!(
+                "Pro 专业版已激活（永久回退授权） · 授权给 {}",
+                payload.holder
+            )
+        }
+        (LicenseTier::Pro, false) => format!("Pro 专业版已激活 · 授权给 {}", payload.holder),
+        (LicenseTier::Team, true) => {
+            format!(
+                "Team 团队版已激活（永久回退授权） · 授权给 {}",
+                payload.holder
+            )
+        }
+        (LicenseTier::Team, false) => format!("Team 团队版已激活 · 授权给 {}", payload.holder),
+        (LicenseTier::Community, _) => "开源社区版".into(),
     };
     Ok(LicenseStatus {
         tier: payload.tier,
@@ -179,6 +223,7 @@ pub fn verify_license_key(key: &str, pubkey_hex: &str) -> Result<LicenseStatus> 
         holder: Some(payload.holder),
         max_devices: payload.max_devices,
         expires_at: payload.expires_at,
+        perpetual_fallback,
         note,
     })
 }
@@ -251,5 +296,33 @@ mod tests {
             assert_eq!(st.tier, LicenseTier::Pro);
             assert_eq!(st.max_devices, 3);
         }
+    }
+
+    #[test]
+    fn perpetual_fallback_keeps_covered_builds_active_forever() {
+        let (sec, pubk) = generate_keypair();
+        let exp = DateTime::from_timestamp(1_800_000_000, 0).unwrap();
+        let payload = LicensePayload {
+            tier: LicenseTier::Pro,
+            holder: "perpetual@example.com".into(),
+            max_devices: 3,
+            expires_at: Some(exp),
+        };
+        let key = sign_license(&payload, &sec).unwrap();
+
+        // Built 10 days before expiry, run 2 years after expiry -> perpetual fallback ACTIVE!
+        let old_build = exp - chrono::Duration::days(10);
+        let far_future = exp + chrono::Duration::days(730);
+        let fallback = verify_license_key_at(&key, &pubk, old_build, far_future).unwrap();
+        assert!(fallback.active);
+        assert_eq!(fallback.tier, LicenseTier::Pro);
+        assert!(fallback.perpetual_fallback);
+
+        // Built 1 day after expiry -> requires renewal (not active for new release).
+        let newer_build = exp + chrono::Duration::days(1);
+        let newer = verify_license_key_at(&key, &pubk, newer_build, far_future).unwrap();
+        assert!(!newer.active);
+        assert_eq!(newer.tier, LicenseTier::Community);
+        assert!(!newer.perpetual_fallback);
     }
 }

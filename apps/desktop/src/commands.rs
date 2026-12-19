@@ -528,6 +528,141 @@ pub fn reveal_model_location(service: State<'_, AppService>, path: String) -> Cm
 }
 
 #[tauri::command]
+pub async fn deduplicate_model_group(
+    app: AppHandle,
+    primary_path: String,
+    target_paths: Vec<String>,
+    model_label: String,
+) -> CmdResult {
+    let outcome = tauri::async_runtime::spawn_blocking(move || {
+        let svc = app.state::<AppService>();
+        let targets: Vec<PathBuf> = target_paths.into_iter().map(PathBuf::from).collect();
+        svc.deduplicate_model_group(&PathBuf::from(&primary_path), &targets, &model_label)
+    })
+    .await
+    .map_err(|e| json!({ "code": "DEDUP_FAILED", "message": e.to_string() }).to_string())?;
+    wrap(outcome)
+}
+
+#[tauri::command]
+pub fn dedup_manifests(service: State<'_, AppService>) -> CmdResult {
+    ok(&service.dedup_manifests())
+}
+
+#[tauri::command]
+pub async fn rollback_dedup(app: AppHandle, manifest_id: String) -> CmdResult {
+    let outcome = tauri::async_runtime::spawn_blocking(move || {
+        let svc = app.state::<AppService>();
+        svc.rollback_dedup(&manifest_id)
+    })
+    .await
+    .map_err(|e| {
+        json!({ "code": "DEDUP_ROLLBACK_FAILED", "message": e.to_string() }).to_string()
+    })?;
+    wrap(outcome)
+}
+
+#[tauri::command]
+pub async fn check_migration_health(app: AppHandle) -> CmdResult {
+    let report = tauri::async_runtime::spawn_blocking(move || {
+        let svc = app.state::<AppService>();
+        svc.check_migration_health()
+    })
+    .await
+    .map_err(|e| json!({ "code": "HEALTH_CHECK_FAILED", "message": e.to_string() }).to_string())?;
+    ok(&report)
+}
+
+#[tauri::command]
+pub fn repair_migration_link(service: State<'_, AppService>, migration_id: String) -> CmdResult {
+    wrap(service.repair_migration_link(&migration_id))
+}
+
+/// Open the OS native folder selection dialog without pulling extra UI crates.
+#[tauri::command]
+pub async fn pick_directory() -> CmdResult {
+    let selected = tauri::async_runtime::spawn_blocking(pick_directory_native)
+        .await
+        .map_err(|e| json!({ "code": "PICK_DIR_FAILED", "message": e.to_string() }).to_string())?;
+    ok(&selected)
+}
+
+fn pick_directory_native() -> Option<String> {
+    #[cfg(windows)]
+    {
+        use std::os::windows::process::CommandExt;
+        const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+        let script = r#"
+[Console]::OutputEncoding = [System.Text.Encoding]::UTF8
+Add-Type -AssemblyName System.Windows.Forms
+$dlg = New-Object System.Windows.Forms.FolderBrowserDialog
+$dlg.Description = 'Select folder to losslessly migrate with DevClean'
+$dlg.ShowNewFolderButton = $false
+if ($dlg.ShowDialog() -eq [System.Windows.Forms.DialogResult]::OK) {
+    [Console]::Write($dlg.SelectedPath)
+}
+"#;
+        let out = std::process::Command::new("powershell.exe")
+            .args([
+                "-NoProfile",
+                "-NonInteractive",
+                "-STA",
+                "-WindowStyle",
+                "Hidden",
+                "-Command",
+                script,
+            ])
+            .creation_flags(CREATE_NO_WINDOW)
+            .output()
+            .ok()?;
+        if !out.status.success() {
+            return None;
+        }
+        let path = String::from_utf8_lossy(&out.stdout).trim().to_string();
+        (!path.is_empty()).then_some(path)
+    }
+    #[cfg(target_os = "macos")]
+    {
+        let out = std::process::Command::new("osascript")
+            .args([
+                "-e",
+                r#"POSIX path of (choose folder with prompt "Select folder to losslessly migrate with DevClean")"#,
+            ])
+            .output()
+            .ok()?;
+        if !out.status.success() {
+            return None;
+        }
+        let path = String::from_utf8_lossy(&out.stdout)
+            .trim()
+            .trim_end_matches('/')
+            .to_string();
+        (!path.is_empty()).then_some(path)
+    }
+    #[cfg(all(not(windows), not(target_os = "macos")))]
+    {
+        let out = std::process::Command::new("zenity")
+            .args([
+                "--file-selection",
+                "--directory",
+                "--title=Select folder to migrate",
+            ])
+            .output()
+            .or_else(|_| {
+                std::process::Command::new("kdialog")
+                    .args(["--getexistingdirectory"])
+                    .output()
+            })
+            .ok()?;
+        if !out.status.success() {
+            return None;
+        }
+        let path = String::from_utf8_lossy(&out.stdout).trim().to_string();
+        (!path.is_empty()).then_some(path)
+    }
+}
+
+#[tauri::command]
 pub fn cli_status() -> CmdResult {
     ok(&crate::cli_install::cli_status())
 }
