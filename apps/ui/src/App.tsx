@@ -2,10 +2,14 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type {
   AppStatus,
   CleanBatch,
+  DedupManifest,
+  DuplicateModelGroup,
   DuplicateModelsReport,
   EnvironmentReport,
   HistoryTrend,
   MigrationAsset,
+  MigrationHealthEntry,
+  MigrationHealthReport,
   MigrationManifest,
   MigrationOverview,
   MigrationProgress,
@@ -75,6 +79,12 @@ export const App: React.FC = () => {
   const [interrupted, setInterrupted] = useState<MigrationManifest[]>([]);
   const [dedupReport, setDedupReport] = useState<DuplicateModelsReport | null>(null);
   const [dedupLoading, setDedupLoading] = useState(false);
+  const [dedupManifests, setDedupManifests] = useState<DedupManifest[]>([]);
+  const [dedupApplyingFp, setDedupApplyingFp] = useState<string | null>(null);
+  const [dedupRollingBackId, setDedupRollingBackId] = useState<string | null>(null);
+  const [healthReport, setHealthReport] = useState<MigrationHealthReport | null>(null);
+  const [healthLoading, setHealthLoading] = useState(false);
+  const [repairingId, setRepairingId] = useState<string | null>(null);
 
   const [scanning, setScanning] = useState(false);
   const [migrating, setMigrating] = useState(false);
@@ -128,18 +138,131 @@ export const App: React.FC = () => {
 
   const refreshAudit = useCallback(async () => {
     try {
-      const [m, b, intr] = await Promise.all([
+      const [m, b, intr, dm] = await Promise.all([
         ipcCall<MigrationManifest[]>('migration_manifests'),
         ipcCall<CleanBatch[]>('batches'),
         ipcCall<MigrationManifest[]>('interrupted_migrations'),
+        ipcCall<DedupManifest[]>('dedup_manifests'),
       ]);
       setManifests(m ?? []);
       setBatches(b ?? []);
       setInterrupted(intr ?? []);
+      setDedupManifests(dm ?? []);
     } catch {
       // Quiet on startup
     }
   }, []);
+
+  const runHealthCheck = useCallback(async () => {
+    setHealthLoading(true);
+    try {
+      const rep = await ipcCall<MigrationHealthReport>('check_migration_health');
+      setHealthReport(rep);
+    } catch (err) {
+      showErr(err);
+    } finally {
+      setHealthLoading(false);
+    }
+  }, [showErr]);
+
+  const handleRepairLink = useCallback(
+    async (entry: MigrationHealthEntry) => {
+      setRepairingId(entry.migration_id);
+      try {
+        await ipcCall<MigrationHealthEntry>('repair_migration_link', {
+          migrationId: entry.migration_id,
+        });
+        showToast(tRef.current('pro.healthRepaired', { name: entry.asset_name }));
+        await Promise.all([runHealthCheck(), refreshMigration()]);
+      } catch (err) {
+        showErr(err);
+      } finally {
+        setRepairingId(null);
+      }
+    },
+    [refreshMigration, runHealthCheck, showErr, showToast],
+  );
+
+  const handleDedupHardlink = useCallback(
+    (g: DuplicateModelGroup) => {
+      if (!isPro) {
+        setProModalFeature(tRef.current('pro.dedupFeature'));
+        return;
+      }
+      const primary = g.recommended_primary_path || g.copies[0]?.path;
+      const targets = g.copies
+        .filter((c) => c.path !== primary && c.same_volume_as_primary && !c.already_linked)
+        .map((c) => c.path);
+      if (!primary || targets.length === 0) return;
+
+      const label = g.model_label || g.fingerprint.slice(0, 10);
+      const reclaimBytes = g.same_volume_reclaimable_bytes ?? g.size_bytes * targets.length;
+      setConfirmModal({
+        title: tRef.current('pro.dedupConfirmTitle'),
+        body: (
+          <div>
+            {tRef.current('pro.dedupConfirmBody', {
+              name: label,
+              count: targets.length,
+              size: human(reclaimBytes),
+            })}
+          </div>
+        ),
+        confirmText: tRef.current('pro.dedupConfirmBtn'),
+        onConfirm: async () => {
+          setConfirmModal(null);
+          setDedupApplyingFp(g.fingerprint);
+          try {
+            const manifest = await ipcCall<DedupManifest>('deduplicate_model_group', {
+              primaryPath: primary,
+              targetPaths: targets,
+              modelLabel: label,
+            });
+            showToast(
+              tRef.current('pro.dedupSuccess', {
+                name: manifest.model_label,
+                count: manifest.linked_paths.length,
+                size: human(manifest.bytes_reclaimed),
+              }),
+            );
+            const [rep, dm] = await Promise.all([
+              ipcCall<DuplicateModelsReport>('scan_duplicate_models'),
+              ipcCall<DedupManifest[]>('dedup_manifests'),
+            ]);
+            setDedupReport(rep);
+            setDedupManifests(dm ?? []);
+            await refreshMigration();
+          } catch (err) {
+            showErr(err);
+          } finally {
+            setDedupApplyingFp(null);
+          }
+        },
+      });
+    },
+    [isPro, refreshMigration, showErr, showToast],
+  );
+
+  const handleRollbackDedup = useCallback(
+    async (m: DedupManifest) => {
+      setDedupRollingBackId(m.id);
+      try {
+        await ipcCall<DedupManifest>('rollback_dedup', { manifestId: m.id });
+        showToast(tRef.current('pro.dedupRolledBack', { name: m.model_label }));
+        const [dm, rep] = await Promise.all([
+          ipcCall<DedupManifest[]>('dedup_manifests'),
+          dedupReport ? ipcCall<DuplicateModelsReport>('scan_duplicate_models') : Promise.resolve(null),
+        ]);
+        setDedupManifests(dm ?? []);
+        if (rep) setDedupReport(rep);
+      } catch (err) {
+        showErr(err);
+      } finally {
+        setDedupRollingBackId(null);
+      }
+    },
+    [dedupReport, showErr, showToast],
+  );
 
   const refreshTrend = useCallback(async () => {
     try {
@@ -1069,6 +1192,21 @@ export const App: React.FC = () => {
                         placeholder={t('pro.customPlaceholder')}
                       />
                       <button
+                        className="btn ghost"
+                        type="button"
+                        disabled={migrating}
+                        onClick={async () => {
+                          try {
+                            const picked = await ipcCall<string | null>('pick_directory');
+                            if (picked) setCustomDir(picked);
+                          } catch (err) {
+                            showErr(err);
+                          }
+                        }}
+                      >
+                        {t('pro.browseBtn')}
+                      </button>
+                      <button
                         className="btn primary"
                         type="button"
                         disabled={!customDir.trim() || !targetDrive || migrating}
@@ -1112,7 +1250,87 @@ export const App: React.FC = () => {
                     </div>
                   </div>
 
-                  {/* Pro Deep Governance: Duplicate AI Model Weights Detector */}
+                  {/* Junction / Symlink Health Check */}
+                  <div className="panel">
+                    <div className="panel-head">
+                      <div>
+                        <span className="panel-title">{t('pro.healthTitle')}</span>
+                        <span className="panel-meta" style={{ marginLeft: 10 }}>
+                          {healthReport
+                            ? t('pro.healthSummary', {
+                                healthy: healthReport.healthy_count,
+                                total: healthReport.total_active,
+                                issues: healthReport.issue_count,
+                              })
+                            : t('pro.healthMeta')}
+                        </span>
+                      </div>
+                      <button
+                        className="btn sm"
+                        type="button"
+                        disabled={healthLoading}
+                        onClick={runHealthCheck}
+                      >
+                        {healthLoading ? t('pro.healthChecking') : t('pro.healthCheckBtn')}
+                      </button>
+                    </div>
+                    {healthReport && (
+                      <div className="row-list">
+                        {healthReport.entries.length === 0 ? (
+                          <div className="empty-box">{t('pro.healthEmpty')}</div>
+                        ) : (
+                          healthReport.entries.map((entry) => {
+                            const tone =
+                              entry.status === 'healthy'
+                                ? 'emerald'
+                                : entry.status === 'target_offline'
+                                  ? 'amber'
+                                  : 'crimson';
+                            const statusKey = `pro.healthStatus.${entry.status}` as MessageKey;
+                            return (
+                              <div
+                                className="pipe-row"
+                                key={entry.migration_id}
+                                style={{ gridTemplateColumns: '1fr 1.6fr 130px' }}
+                              >
+                                <div>
+                                  <div className="pipe-title">
+                                    <span>{entry.asset_name}</span>
+                                    <span className={`tag ${tone}`}>{t(statusKey)}</span>
+                                  </div>
+                                  <div className="pipe-desc">{entry.detail}</div>
+                                </div>
+                                <div className="pipe-flow">
+                                  <div className="pipe-path">{entry.source_path}</div>
+                                  <div className="pipe-path" style={{ color: 'var(--ash)' }}>
+                                    → {entry.target_path}
+                                  </div>
+                                </div>
+                                <div style={{ display: 'flex', justifyContent: 'flex-end', alignItems: 'center' }}>
+                                  {entry.can_auto_repair ? (
+                                    <button
+                                      className="btn sm primary"
+                                      type="button"
+                                      disabled={repairingId === entry.migration_id}
+                                      onClick={() => handleRepairLink(entry)}
+                                    >
+                                      {t('pro.healthRepairBtn')}
+                                    </button>
+                                  ) : (
+                                    <span className="mono" style={{ fontSize: 12, color: 'var(--ash)' }}>
+                                      {human(entry.bytes_migrated)}
+                                    </span>
+                                  )}
+                                </div>
+                              </div>
+                            );
+                          })
+                        )}
+                      </div>
+                    )}
+                  </div>
+
+                  {/* Pro Deep Governance: Duplicate AI Model Weights Detector & Lossless Hardlink Dedup */}
                   <div className="panel">
                     <div className="panel-head">
                       <div>
@@ -1163,76 +1381,164 @@ export const App: React.FC = () => {
                       ) : dedupReport.groups.length === 0 ? (
                         <div className="empty-box">{t('pro.dedupNone')}</div>
                       ) : (
-                        dedupReport.groups.map((g) => (
-                          <div className="pipe-row" key={g.fingerprint} style={{ gridTemplateColumns: '1fr 1.6fr 120px' }}>
-                            <div>
-                              <div className="pipe-title mono">
-                                <span>FP:{g.fingerprint.slice(0, 10)}</span>
-                                <span className="tag amber">{t('pro.dedupCopies', { count: g.copies.length })}</span>
+                        dedupReport.groups.map((g) => {
+                          const sameVolBytes = g.same_volume_reclaimable_bytes ?? 0;
+                          const canLink = sameVolBytes > 0;
+                          const linkingThis = dedupApplyingFp === g.fingerprint;
+                          const primary = g.recommended_primary_path || g.copies[0]?.path;
+                          return (
+                            <div
+                              className="pipe-row"
+                              key={g.fingerprint}
+                              style={{ gridTemplateColumns: '1.1fr 1.6fr 145px' }}
+                            >
+                              <div>
+                                <div className="pipe-title">
+                                  <span>{g.model_label || `FP:${g.fingerprint.slice(0, 10)}`}</span>
+                                  {g.quantization && <span className="tag emerald">{g.quantization}</span>}
+                                  <span className="tag amber">{t('pro.dedupCopies', { count: g.copies.length })}</span>
+                                </div>
+                                <div className="pipe-desc mono">
+                                  {t('pro.dedupSingleSize', { size: human(g.size_bytes) })} · FP:{g.fingerprint.slice(0, 10)}
+                                </div>
                               </div>
-                              <div className="pipe-desc">{t('pro.dedupSingleSize', { size: human(g.size_bytes) })}</div>
-                            </div>
-                            <div className="pipe-flow">
-                              {isPro ? (
-                                g.copies.map((c) => (
-                                  <div
-                                    key={c.path}
-                                    style={{ display: 'flex', alignItems: 'center', gap: 6, minWidth: 0 }}
-                                  >
+                              <div className="pipe-flow">
+                                {isPro && !dedupReport.paths_redacted ? (
+                                  g.copies.map((c) => (
                                     <div
-                                      className="pipe-path"
-                                      title={t('pro.dedupCopyPathTitle', { path: c.path })}
-                                      style={{ cursor: 'pointer', flex: 1, minWidth: 0 }}
-                                      onClick={() => handleCopyText(c.path, t('pro.dedupPathCopied'))}
+                                      key={c.path}
+                                      style={{ display: 'flex', alignItems: 'center', gap: 6, minWidth: 0 }}
                                     >
-                                      [{c.provider}] {c.path}
+                                      <div
+                                        className="pipe-path"
+                                        title={t('pro.dedupCopyPathTitle', { path: c.path })}
+                                        style={{ cursor: 'pointer', flex: 1, minWidth: 0 }}
+                                        onClick={() => handleCopyText(c.path, t('pro.dedupPathCopied'))}
+                                      >
+                                        [{c.provider}{c.volume ? ` · ${c.volume}` : ''}]
+                                        {c.path === primary ? ` ★${t('pro.dedupPrimaryBadge')} ` : ' '}
+                                        {c.path}
+                                      </div>
+                                      <button
+                                        className="env-btn"
+                                        type="button"
+                                        style={{ flexShrink: 0 }}
+                                        onClick={() => handleCopyText(c.path, t('pro.dedupPathCopied'))}
+                                      >
+                                        {t('pro.dedupCopyBtn')}
+                                      </button>
+                                      <button
+                                        className="env-btn"
+                                        type="button"
+                                        style={{ flexShrink: 0 }}
+                                        onClick={() =>
+                                          ipcCall('reveal_model_location', { path: c.path }).catch(showErr)
+                                        }
+                                      >
+                                        {t('pro.dedupOpenFolder')}
+                                      </button>
+                                    </div>
+                                  ))
+                                ) : (
+                                  <>
+                                    <div className="pipe-path">
+                                      {t('pro.dedupSpread', {
+                                        providers: g.copies
+                                          .map((c) => `${c.provider}${c.volume ? `(${c.volume})` : ''}`)
+                                          .join(' / '),
+                                      })}
                                     </div>
                                     <button
                                       className="env-btn"
                                       type="button"
-                                      style={{ flexShrink: 0 }}
-                                      onClick={() => handleCopyText(c.path, t('pro.dedupPathCopied'))}
+                                      style={{ width: 'fit-content', marginTop: 2 }}
+                                      onClick={() => setProModalFeature(t('pro.dedupFeature'))}
                                     >
-                                      {t('pro.dedupCopyBtn')}
+                                      {t('pro.dedupUnlockBtn')}
                                     </button>
-                                    <button
-                                      className="env-btn"
-                                      type="button"
-                                      style={{ flexShrink: 0 }}
-                                      onClick={() =>
-                                        ipcCall('reveal_model_location', { path: c.path }).catch(showErr)
-                                      }
-                                    >
-                                      {t('pro.dedupOpenFolder')}
-                                    </button>
-                                  </div>
-                                ))
-                              ) : (
-                                <>
-                                  <div className="pipe-path">
-                                    {t('pro.dedupSpread', {
-                                      providers: g.copies.map((c) => c.provider).join(' / '),
-                                    })}
-                                  </div>
+                                  </>
+                                )}
+                              </div>
+                              <div
+                                className="pipe-size"
+                                style={{
+                                  color: 'var(--amber-bright)',
+                                  display: 'flex',
+                                  flexDirection: 'column',
+                                  alignItems: 'flex-end',
+                                  gap: 6,
+                                }}
+                              >
+                                <div>
+                                  -{human(g.wasted_bytes)}
+                                  <small style={{ display: 'block' }}>
+                                    {canLink
+                                      ? t('pro.dedupSameVolHint', { size: human(sameVolBytes) })
+                                      : t('pro.dedupCrossVol')}
+                                  </small>
+                                </div>
+                                {canLink && (
                                   <button
-                                    className="env-btn"
+                                    className="btn sm primary"
                                     type="button"
-                                    style={{ width: 'fit-content', marginTop: 2 }}
-                                    onClick={() => setProModalFeature(t('pro.dedupFeature'))}
+                                    disabled={Boolean(dedupApplyingFp)}
+                                    onClick={() => handleDedupHardlink(g)}
                                   >
-                                    {t('pro.dedupUnlockBtn')}
+                                    {linkingThis ? t('pro.dedupLinking') : t('pro.dedupLinkBtn')}
                                   </button>
-                                </>
-                              )}
+                                )}
+                              </div>
                             </div>
-                            <div className="pipe-size" style={{ color: 'var(--amber-bright)' }}>
-                              -{human(g.wasted_bytes)}
-                              <small>{t('pro.dedupSaveable')}</small>
-                            </div>
-                          </div>
-                        ))
+                          );
+                        })
                       )}
                     </div>
+
+                    {dedupManifests.length > 0 && (
+                      <div style={{ marginTop: 14, paddingTop: 12, borderTop: '1px solid var(--hairline)' }}>
+                        <div className="panel-meta" style={{ marginBottom: 8 }}>
+                          {t('pro.dedupHistoryTitle')}
+                        </div>
+                        <div className="row-list">
+                          {dedupManifests.slice(0, 6).map((m) => (
+                            <div
+                              className="pipe-row"
+                              key={m.id}
+                              style={{ gridTemplateColumns: '1fr 1.4fr 140px' }}
+                            >
+                              <div>
+                                <div className="pipe-title">
+                                  <span>{m.model_label}</span>
+                                  <span className={`tag ${m.state === 'Linked' ? 'emerald' : ''}`}>
+                                    {m.state}
+                                  </span>
+                                </div>
+                                <div className="pipe-desc mono">
+                                  -{human(m.bytes_reclaimed)} · {m.linked_paths.length} linked
+                                </div>
+                              </div>
+                              <div className="pipe-flow">
+                                <div className="pipe-path">{m.primary_path}</div>
+                              </div>
+                              <div style={{ display: 'flex', justifyContent: 'flex-end', alignItems: 'center' }}>
+                                {m.state === 'Linked' && (
+                                  <button
+                                    className="btn sm ghost"
+                                    type="button"
+                                    disabled={dedupRollingBackId === m.id}
+                                    onClick={() => handleRollbackDedup(m)}
+                                  >
+                                    {dedupRollingBackId === m.id
+                                      ? t('pro.dedupRollingBack')
+                                      : t('pro.dedupRollbackBtn')}
+                                  </button>
+                                )}
+                              </div>
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+                    )}
                   </div>
                 </section>
               )}

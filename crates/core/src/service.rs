@@ -378,6 +378,11 @@ impl AppService {
         target_drive: &str,
         progress: Option<crate::migrate::MigrateProgressFn>,
     ) -> Result<crate::migrate::MigrationManifest> {
+        if !self.license_status().active {
+            return Err(DevcleanError::UnsafeOperation(
+                "DevClean Pro license is required for custom directory lossless migration".into(),
+            ));
+        }
         let manifest =
             crate::migrate::migrate_custom_dir(&self.cfg, source_dir, target_drive, progress)?;
         self.record(
@@ -398,6 +403,22 @@ impl AppService {
         crate::migrate::recover_interrupted_migration(&self.cfg, migration_id)
     }
 
+    pub fn check_migration_health(&self) -> crate::migrate::MigrationHealthReport {
+        crate::migrate::check_migration_health(&self.cfg)
+    }
+
+    pub fn repair_migration_link(
+        &self,
+        migration_id: &str,
+    ) -> Result<crate::migrate::MigrationHealthEntry> {
+        let entry = crate::migrate::repair_migration_link(&self.cfg, migration_id)?;
+        self.record(
+            "migration_link_repaired",
+            json!({ "asset_id": entry.asset_id }),
+        );
+        Ok(entry)
+    }
+
     pub fn model_roots(&self) -> Vec<PathBuf> {
         self.model_roots
             .lock()
@@ -412,7 +433,53 @@ impl AppService {
 
     pub fn scan_duplicate_models(&self) -> crate::dedup::DuplicateModelsReport {
         let extra = self.model_roots();
-        crate::dedup::scan_model_duplicates(&self.cfg, &extra)
+        let mut report = crate::dedup::scan_model_duplicates(&self.cfg, &extra);
+        if !self.license_status().active {
+            crate::dedup::redact_report_for_community(&mut report);
+        }
+        report
+    }
+
+    pub fn deduplicate_model_group(
+        &self,
+        primary_path: &Path,
+        target_paths: &[PathBuf],
+        model_label: &str,
+    ) -> Result<crate::dedup::DedupManifest> {
+        if !self.license_status().active {
+            return Err(DevcleanError::UnsafeOperation(
+                "DevClean Pro license is required for lossless hardlink model deduplication".into(),
+            ));
+        }
+        let extra = self.model_roots();
+        let manifest = crate::dedup::deduplicate_model_group(
+            &self.cfg,
+            primary_path,
+            target_paths,
+            model_label,
+            &extra,
+        )?;
+        self.record(
+            "dedup_hardlink_complete",
+            json!({
+                "linked_count": manifest.linked_paths.len(),
+                "bytes_reclaimed": manifest.bytes_reclaimed,
+            }),
+        );
+        Ok(manifest)
+    }
+
+    pub fn dedup_manifests(&self) -> Vec<crate::dedup::DedupManifest> {
+        crate::dedup::list_dedup_manifests(&self.cfg)
+    }
+
+    pub fn rollback_dedup(&self, manifest_id: &str) -> Result<crate::dedup::DedupManifest> {
+        let manifest = crate::dedup::rollback_dedup(&self.cfg, manifest_id)?;
+        self.record(
+            "dedup_rollback",
+            json!({ "linked_count": manifest.linked_paths.len() }),
+        );
+        Ok(manifest)
     }
 
     pub fn license_status(&self) -> crate::license::LicenseStatus {
